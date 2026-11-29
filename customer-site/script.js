@@ -1,4 +1,43 @@
 const API = '/api';
+
+function renderHome() {
+  console.log('Rendering Home');
+  // Logic to show home section, hide others
+}
+
+function renderCategory(slug) {
+  console.log('Rendering Category:', slug);
+  // Logic to fetch & show category items
+}
+
+function renderBusiness(id) {
+  console.log('Rendering Business:', id);
+  // Logic to show business details
+}
+
+function renderOrders() {
+  console.log('Rendering Orders');
+  // Logic to show orders
+}
+
+function renderCart() {
+  console.log('Rendering Cart');
+  // Logic to show cart
+}
+
+function router() {
+  const hash = window.location.hash || '#home';
+  const [route, param] = hash.split('/');
+  if (routes[route]) {
+    routes[route](param);
+  } else {
+    renderHome();
+  }
+}
+
+window.addEventListener('hashchange', router);
+document.addEventListener('DOMContentLoaded', router);
+
 const CUSTOMER_TOKEN_KEY = 'zaroorat_customer_token';
 const LEGACY_CUSTOMER_TOKEN_KEY = 'kotamitra_customer_token';
 function readCustomerToken() {

@@ -1,0 +1,33 @@
+/* ==========================================================================
+   ZAROORAT Customer Super-App — Redesign Tokens (Inspired by Blinkit/Swiggy)
+   Clean, light-mode, high-performance SaaS aesthetic.
+   ========================================================================== */
+
+:root {
+  --z-bg-app: #f7f7f7;
+  --z-bg-card: #ffffff;
+  --z-primary: #7657ff; /* Brand Purple */
+  --z-accent: #20b8ff;  /* Brand Blue */
+  --z-text-main: #1a1a1a;
+  --z-text-muted: #666666;
+  --z-border: #e0e0e0;
+  --z-radius-sm: 8px;
+  --z-radius-md: 16px;
+  --z-radius-lg: 24px;
+}
+
+body {
+  background-color: var(--z-bg-app);
+  color: var(--z-text-main);
+  font-family: 'Inter', sans-serif;
+}
+
+/* Sticky Search Bar Example */
+.sticky-search {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: var(--z-bg-card);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--z-border);
+}
