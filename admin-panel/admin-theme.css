@@ -1,0 +1,13 @@
+/* ==========================================================================
+   ZAROORAT Admin Panel — Dark Data Console Theme
+   ========================================================================== */
+
+:root {
+  --admin-bg-app: #040710;
+  --admin-bg-panel: #0a0e1a;
+  --admin-border: rgba(255, 255, 255, 0.08);
+  --admin-primary: #7657ff;
+  --admin-text-main: #f8fafc;
+  --admin-text-muted: #94a3b8;
+  --admin-accent: #20b8ff;
+}

@@ -505,7 +505,7 @@ async function checkAuthAndRender() {
 }
 
 async function loadDashboardData() {
-  dashboardContent.innerHTML = `<div style="text-align:center;padding:40px;color:var(--silver)">Loading your dashboard...</div>`;
+  dashboardContent.innerHTML = `<div style="text-align:center;padding:40px;color:var(--bp-text-muted)">Loading your dashboard...</div>`;
   try {
     const [bizRes, enqRes, orderRes] = await Promise.all([
       fetch(`${API}/owner/businesses`, { credentials: 'include', headers: { Authorization: `Bearer ${currentSessionToken}` } }),
@@ -537,7 +537,7 @@ async function loadDashboardData() {
 
     renderDashboard();
   } catch (err) {
-    dashboardContent.innerHTML = `<div style="color:var(--coral);padding:20px;">Failed to load dashboard data: ${esc(err.message)}</div>`;
+    dashboardContent.innerHTML = `<div style="color:var(--bp-danger);padding:20px;">Failed to load dashboard data: ${esc(err.message)}</div>`;
   }
 }
 
@@ -573,178 +573,209 @@ function renderDashboard() {
   const pendingOrders = ownerOrders.filter(o => o.status === 'pending').length;
 
   dashboardContent.innerHTML = `
-    <div class="stats-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px;margin-bottom:30px;">
-      <div class="stat-card futuristic-card neon-border">
-        <span class="eyebrow">My Listings</span>
-        <h3 style="font-size:28px;margin:8px 0 0;color:var(--blue);">${totalBiz}</h3>
-        <small style="color:var(--silver);">${approvedBiz} approved, ${pendingBiz} pending</small>
+    <div class="metric-grid">
+      <div class="metric-card">
+        <div class="metric-header">
+          <span class="metric-label">My Listings</span>
+          <div class="metric-icon">🏪</div>
+        </div>
+        <div class="metric-value">${totalBiz}</div>
+        <div class="metric-subtitle">${approvedBiz} approved · ${pendingBiz} pending</div>
       </div>
-      <div class="stat-card futuristic-card neon-border">
-        <span class="eyebrow">Customer Enquiries</span>
-        <h3 style="font-size:28px;margin:8px 0 0;color:var(--coral);">${totalEnq}</h3>
-        <small style="color:var(--silver);">${newEnq} new enquiries</small>
+      <div class="metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Customer Enquiries</span>
+          <div class="metric-icon">💬</div>
+        </div>
+        <div class="metric-value">${totalEnq}</div>
+        <div class="metric-subtitle">${newEnq} new enquiries</div>
       </div>
-      <div class="stat-card futuristic-card neon-border">
-        <span class="eyebrow">Customer Orders</span>
-        <h3 style="font-size:28px;margin:8px 0 0;color:var(--cyan);">${totalOrders}</h3>
-        <small style="color:var(--silver);">${pendingOrders} pending orders</small>
+      <div class="metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Customer Orders</span>
+          <div class="metric-icon">📦</div>
+        </div>
+        <div class="metric-value">${totalOrders}</div>
+        <div class="metric-subtitle">${pendingOrders} pending orders</div>
       </div>
-      <div class="stat-card futuristic-card neon-border">
-        <span class="eyebrow">Account Phone</span>
-        <h3 style="font-size:18px;margin:12px 0 0;color:#fff;">+91 ${esc(currentUserPhone)}</h3>
-        <small style="color:var(--silver);">Verified Owner</small>
+      <div class="metric-card">
+        <div class="metric-header">
+          <span class="metric-label">Account Phone</span>
+          <div class="metric-icon">📞</div>
+        </div>
+        <div class="metric-value">+91 ${esc(currentUserPhone)}</div>
+        <div class="metric-subtitle">Verified Owner</div>
       </div>
     </div>
 
     <!-- Incoming Orders Section -->
-    <div class="dashboard-block futuristic-card neon-border" style="margin-bottom:35px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <h3 style="margin:0;font-size:20px;font-family:'Plus Jakarta Sans';">Incoming Customer Orders</h3>
+    <div class="sheet">
+      <div class="sheet-header">
+        <div class="section-meta">
+          <span class="section-eyebrow">ORDERS</span>
+          <h2>Incoming Customer Orders</h2>
+        </div>
       </div>
-      ${ownerOrders.length === 0 ? `
-        <div class="futuristic-card neon-border" style="padding:30px;text-align:center;">
-          <span style="font-size:40px;display:block;margin-bottom:15px;">📦</span>
-          <p style="color:var(--silver);font-size:14px;">No customer orders placed yet.</p>
-        </div>
-      ` : `
-        <div class="orders-table-wrap" style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;text-align:left;font-size:13px;">
-            <thead>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.1);color:var(--silver);">
-                <th style="padding:12px;">Order ID & Date</th>
-                <th style="padding:12px;">Customer Details</th>
-                <th style="padding:12px;">Ordered Items</th>
-                <th style="padding:12px;">Total</th>
-                <th style="padding:12px;">Status</th>
-                <th style="padding:12px;">Update Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${ownerOrders.map(o => {
-                const dateStr = new Date(o.createdAt).toLocaleString();
-                let badgeBg = 'rgba(216,199,255,0.2)';
-                let badgeColor = 'var(--lavender)';
-                if (o.status === 'confirmed') { badgeBg = 'rgba(32,184,255,0.2)'; badgeColor = 'var(--cyan)'; }
-                else if (o.status === 'completed') { badgeBg = 'rgba(46,204,113,0.2)'; badgeColor = '#2ecc71'; }
-                else if (o.status === 'cancelled') { badgeBg = 'rgba(255,107,138,0.2)'; badgeColor = 'var(--coral)'; }
+      <div class="sheet-body">
+        ${ownerOrders.length === 0 ? `
+          <div class="empty-state">
+            <div class="empty-icon">📦</div>
+            <h3>No customer orders yet</h3>
+            <p>Orders placed by customers will appear here.</p>
+          </div>
+        ` : `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order ID &amp; Date</th>
+                  <th>Customer Details</th>
+                  <th>Ordered Items</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Update Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ownerOrders.map(o => {
+                  const dateStr = new Date(o.createdAt).toLocaleString();
+                  let badgeClass = 'badge badge-info';
+                  let badgeText = o.status;
+                  if (o.status === 'confirmed') { badgeClass = 'badge badge-info'; badgeText = 'Confirmed'; }
+                  else if (o.status === 'completed') { badgeClass = 'badge badge-success'; badgeText = 'Completed'; }
+                  else if (o.status === 'cancelled') { badgeClass = 'badge badge-danger'; badgeText = 'Cancelled'; }
 
-                return `
-                  <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-                    <td style="padding:14px;vertical-align:top;">
-                      <div style="font-weight:700;color:var(--cyan);font-family:monospace;">${esc(o.id.slice(0, 8))}...</div>
-                      <small style="color:var(--silver);font-size:11px;">${dateStr}</small>
-                    </td>
-                    <td style="padding:14px;vertical-align:top;">
-                      <div style="font-weight:700;color:#fff;">${esc(o.customerName)}</div>
-                      <a href="tel:${esc(o.customerPhone)}" style="color:var(--blue);font-size:12px;text-decoration:none;">📞 +91 ${esc(o.customerPhone)}</a>
-                      <div style="color:var(--silver);font-size:11px;margin-top:4px;max-width:180px;">${esc(o.deliveryAddress)}</div>
-                    </td>
-                    <td style="padding:14px;vertical-align:top;color:#fff;">
-                      ${(o.items || []).map(i => `<div style="font-size:12px;">${esc(i.name)} &times; <b>${i.quantity}</b> (₹${i.price})</div>`).join('')}
-                    </td>
-                    <td style="padding:14px;vertical-align:top;font-weight:800;color:var(--cyan);font-size:14px;">
-                      ₹${o.totalAmount}
-                    </td>
-                    <td style="padding:14px;vertical-align:top;">
-                      <span style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:${badgeBg};color:${badgeColor};text-transform:uppercase;">
-                        ${esc(o.status)}
-                      </span>
-                    </td>
-                    <td style="padding:14px;vertical-align:top;">
-                      <select class="order-status-select" data-id="${esc(o.id)}" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:6px 10px;color:#fff;font-size:12px;outline:none;">
-                        <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Pending</option>
-                        <option value="confirmed" ${o.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
-                        <option value="completed" ${o.status === 'completed' ? 'selected' : ''}>Completed</option>
-                        <option value="cancelled" ${o.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
-                      </select>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `}
+                  return `
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;color:var(--bp-text-main);font-family:monospace;font-size:var(--bp-text-sm);">${esc(o.id.slice(0, 8))}...</div>
+                        <small style="color:var(--bp-text-muted);font-size:var(--bp-text-xs);">${dateStr}</small>
+                      </td>
+                      <td>
+                        <div style="font-weight:700;color:var(--bp-text-main);">${esc(o.customerName)}</div>
+                        <a href="tel:${esc(o.customerPhone)}" style="color:var(--bp-primary);font-size:var(--bp-text-xs);text-decoration:none;">📞 +91 ${esc(o.customerPhone)}</a>
+                        <div style="color:var(--bp-text-muted);font-size:var(--bp-text-xs);margin-top:2px;max-width:200px;">${esc(o.deliveryAddress)}</div>
+                      </td>
+                      <td style="color:var(--bp-text-secondary);">
+                        ${(o.items || []).map(i => `<div style="font-size:var(--bp-text-xs);">${esc(i.name)} &times; <b>${i.quantity}</b> (₹${i.price})</div>`).join('')}
+                      </td>
+                      <td style="font-weight:800;color:var(--bp-text-main);font-size:var(--bp-text-base);">₹${o.totalAmount}</td>
+                      <td>
+                        <span class="${badgeClass}">${badgeText}</span>
+                      </td>
+                      <td>
+                        <select class="order-status-select" data-id="${esc(o.id)}" style="width:100%;padding:var(--bp-space-1) var(--bp-space-3);border:1px solid var(--bp-border);border-radius:var(--bp-radius-sm);background:var(--bp-bg-input);color:var(--bp-text-main);font-size:var(--bp-text-sm);outline:none;">
+                          <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Pending</option>
+                          <option value="confirmed" ${o.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
+                          <option value="completed" ${o.status === 'completed' ? 'selected' : ''}>Completed</option>
+                          <option value="cancelled" ${o.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
+                        </select>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
     </div>
 
-    <div class="dashboard-block futuristic-card neon-border" style="margin-bottom:35px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <h3 style="margin:0;font-size:20px;font-family:'Plus Jakarta Sans';">My Businesses</h3>
-        <button class="submit-btn" id="addAnotherBizBtn" style="padding:10px 16px;font-size:12px;">+ Add Another Business</button>
-      </div>
-      ${ownerBusinesses.length === 0 ? `
-        <div class="futuristic-card neon-border" style="padding:30px;text-align:center;">
-          <span style="font-size:40px;display:block;margin-bottom:15px;">🏢</span>
-          <p style="color:var(--silver);font-size:14px;">You haven't registered any businesses yet.</p>
-          <button class="submit-btn" id="addFirstBizBtn" style="margin-top:18px;padding:10px 18px;font-size:13px;">Register Your First Business →</button>
+    <div class="sheet" style="margin-top:var(--bp-space-6);">
+      <div class="sheet-header">
+        <div class="section-meta">
+          <span class="section-eyebrow">LISTINGS</span>
+          <h2>My Businesses</h2>
         </div>
-      ` : `
-        <div class="business-list" style="display:flex;flex-direction:column;gap:15px;">
-          ${ownerBusinesses.map(b => `
-            <div class="biz-card futuristic-card neon-border" style="padding:20px;display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;">
-              <div style="flex:1;min-width:260px;">
-                <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-                  <h4 style="margin:0;font-size:18px;color:#fff;">${esc(b.name)}</h4>
-                  <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;background:${b.status === 'approved' ? 'rgba(32,184,255,0.2);color:var(--blue)' : b.status === 'rejected' ? 'rgba(255,107,138,0.2);color:var(--coral)' : 'rgba(216,199,255,0.2);color:var(--lavender)'};">${esc(b.status.toUpperCase())}</span>
-                  ${b.isFeatured ? '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(255,215,0,0.2);color:gold;">FEATURED</span>' : ''}
+        <button class="btn-primary btn-sm" id="addAnotherBizBtn">+ Add Another Business</button>
+      </div>
+      <div class="sheet-body">
+        ${ownerBusinesses.length === 0 ? `
+          <div class="empty-state">
+            <div class="empty-icon">🏢</div>
+            <h3>No businesses registered yet</h3>
+            <p>Register your first business to start receiving orders and enquiries.</p>
+            <button class="btn-primary" id="addFirstBizBtn" style="margin-top:var(--bp-space-4);">Register Your First Business →</button>
+          </div>
+        ` : `
+          <div class="business-list" style="display:flex;flex-direction:column;gap:var(--bp-space-3);">
+            ${ownerBusinesses.map(b => `
+              <div class="sheet" style="padding:var(--bp-space-5);display:flex;justify-content:space-between;align-items:flex-start;gap:var(--bp-space-4);flex-wrap:wrap;">
+                <div style="flex:1;min-width:260px;">
+                  <div style="display:flex;align-items:center;gap:var(--bp-space-2);margin-bottom:var(--bp-space-2);">
+                    <h4 style="margin:0;font-size:var(--bp-text-lg);color:var(--bp-text-main);font-weight:700;">${esc(b.name)}</h4>
+                    <span class="badge ${b.status === 'approved' ? 'badge-success' : b.status === 'rejected' ? 'badge-danger' : 'badge-info'}">${b.status.toUpperCase()}</span>
+                    ${b.isFeatured ? '<span class="badge badge-warning">FEATURED</span>' : ''}
+                  </div>
+                  <p style="margin:0 0 var(--bp-space-2);font-size:var(--bp-text-sm);color:var(--bp-text-muted);"><b>${esc(b.category)}</b> • ${esc(b.area)}, ${esc(b.city)}, ${esc(b.state)}</p>
+                  <p style="margin:0;font-size:var(--bp-text-sm);color:var(--bp-text-secondary);">${esc(b.address)}</p>
                 </div>
-                <p style="margin:0 0 8px;font-size:12px;color:var(--silver);"><b>${esc(b.category)}</b> • ${esc(b.area)}, ${esc(b.city)}, ${esc(b.state)}</p>
-                <p style="margin:0;font-size:12px;color:#d4daf0;">${esc(b.address)}</p>
+                <div style="display:flex;gap:var(--bp-space-2);align-items:center;">
+                  <button class="btn-primary btn-sm edit-biz-btn" data-id="${esc(b.id)}">Edit Profile</button>
+                </div>
               </div>
-              <div style="display:flex;gap:10px;align-items:center;">
-                <button class="submit-btn edit-biz-btn" data-id="${esc(b.id)}" style="padding:8px 14px;font-size:12px;background:var(--deep);border:1px solid var(--violet);color:#fff;">Edit Profile</button>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      `}
+            `).join('')}
+          </div>
+        `}
+      </div>
     </div>
 
-    <div class="dashboard-block futuristic-card neon-border">
-      <h3 style="margin:0 0 15px;font-size:20px;font-family:'Plus Jakarta Sans';">Customer Enquiries</h3>
-      ${ownerEnquiries.length === 0 ? `
-        <div class="futuristic-card neon-border" style="padding:30px;text-align:center;">
-          <span style="font-size:40px;display:block;margin-bottom:15px;">💬</span>
-          <p style="color:var(--silver);font-size:14px;">No enquiries received yet for your businesses.</p>
+    <div class="sheet" style="margin-top:var(--bp-space-6);">
+      <div class="sheet-header">
+        <div class="section-meta">
+          <span class="section-eyebrow">ENQUIRIES</span>
+          <h2>Customer Enquiries</h2>
         </div>
-      ` : `
-        <div class="enquiries-table-wrap" style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;text-align:left;font-size:13px;">
-            <thead>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.1);color:var(--silver);">
-                <th style="padding:12px;">Customer</th>
-                <th style="padding:12px;">Business</th>
-                <th style="padding:12px;">Message</th>
-                <th style="padding:12px;">Date</th>
-                <th style="padding:12px;">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${ownerEnquiries.map(e => {
-                const biz = ownerBusinesses.find(b => b.id === e.businessId);
-                return `
-                  <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-                    <td style="padding:14px;vertical-align:top;">
-                      <div style="font-weight:700;color:#fff;">${esc(e.customerName)}</div>
-                      <a href="tel:${esc(e.customerPhone)}" style="color:var(--blue);font-size:12px;text-decoration:none;">📞 +91 ${esc(e.customerPhone)}</a>
-                    </td>
-                    <td style="padding:14px;vertical-align:top;color:var(--silver);">${esc(biz ? biz.name : 'Unknown Business')}</td>
-                    <td style="padding:14px;vertical-align:top;color:#d4daf0;max-width:280px;word-break:break-word;">${esc(e.message)}</td>
-                    <td style="padding:14px;vertical-align:top;color:var(--silver);font-size:11px;">${new Date(e.createdAt).toLocaleString()}</td>
-                    <td style="padding:14px;vertical-align:top;">
-                      <select class="enquiry-status-select" data-id="${esc(e.id)}" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:6px 10px;color:#fff;font-size:12px;outline:none;">
-                        <option value="new" ${e.status === 'new' ? 'selected' : ''}>New</option>
-                        <option value="contacted" ${e.status === 'contacted' ? 'selected' : ''}>Contacted</option>
-                        <option value="closed" ${e.status === 'closed' ? 'selected' : ''}>Closed</option>
-                      </select>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `}
+      </div>
+      <div class="sheet-body">
+        ${ownerEnquiries.length === 0 ? `
+          <div class="empty-state">
+            <div class="empty-icon">💬</div>
+            <h3>No enquiries yet</h3>
+            <p>Customer enquiries for your businesses will appear here.</p>
+          </div>
+        ` : `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Business</th>
+                  <th>Message</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ownerEnquiries.map(e => {
+                  const biz = ownerBusinesses.find(b => b.id === e.businessId);
+                  let badgeClass = 'badge badge-info';
+                  if (e.status === 'contacted') badgeClass = 'badge badge-warning';
+                  else if (e.status === 'closed') badgeClass = 'badge badge-success';
+                  return `
+                    <tr>
+                      <td>
+                        <div style="font-weight:700;color:var(--bp-text-main);">${esc(e.customerName)}</div>
+                        <a href="tel:${esc(e.customerPhone)}" style="color:var(--bp-primary);font-size:var(--bp-text-xs);text-decoration:none;">📞 +91 ${esc(e.customerPhone)}</a>
+                      </td>
+                      <td style="color:var(--bp-text-secondary);">${esc(biz ? biz.name : 'Unknown Business')}</td>
+                      <td style="color:var(--bp-text-main);max-width:260px;word-break:break-word;">${esc(e.message)}</td>
+                      <td style="color:var(--bp-text-muted);font-size:var(--bp-text-xs);">${new Date(e.createdAt).toLocaleString()}</td>
+                      <td>
+                        <select class="enquiry-status-select" data-id="${esc(e.id)}" style="width:100%;padding:var(--bp-space-1) var(--bp-space-3);border:1px solid var(--bp-border);border-radius:var(--bp-radius-sm);background:var(--bp-bg-input);color:var(--bp-text-main);font-size:var(--bp-text-sm);outline:none;">
+                          <option value="new" ${e.status === 'new' ? 'selected' : ''}>New</option>
+                          <option value="contacted" ${e.status === 'contacted' ? 'selected' : ''}>Contacted</option>
+                          <option value="closed" ${e.status === 'closed' ? 'selected' : ''}>Closed</option>
+                        </select>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
     </div>
   `;
 }
@@ -953,36 +984,35 @@ async function loadCatalogForBusiness(bizId, bizName) {
 
 function renderCatalogItems() {
   if (catalogItems.length === 0) {
-    catalogItemsGrid.innerHTML = `
-      <div style="grid-column:1/-1;padding:40px;text-align:center;">
+    catalogItemsGrid.innerHTML = `<div style="grid-column:1/-1;padding:40px;text-align:center;">
         <span style="font-size:40px;display:block;margin-bottom:12px;">📦</span>
-        <p style="color:var(--silver);font-size:14px;">No catalog items yet. Add your first product or service.</p>
+        <p style="color:var(--bp-text-muted);font-size:var(--bp-text-sm);">No catalog items yet. Add your first product or service.</p>
       </div>`;
     return;
   }
   catalogItemsGrid.innerHTML = catalogItems.map(item => {
-    const stockBg = item.inStock ? 'rgba(32,184,255,0.15)' : 'rgba(255,107,138,0.15)';
-    const stockColor = item.inStock ? 'var(--cyan)' : 'var(--coral)';
+    const stockBg = item.inStock ? 'var(--bp-success-light)' : 'var(--bp-danger-light)';
+    const stockColor = item.inStock ? 'var(--bp-success-hover)' : 'var(--bp-danger-hover)';
     const stockLabel = item.inStock ? 'In Stock' : 'Out of Stock';
     const imgHtml = item.imageUrl
-      ? `<div style="height:140px;overflow:hidden;border-radius:10px 10px 0 0;background:#0d1225;">
+      ? `<div style="height:140px;overflow:hidden;border-radius:var(--bp-radius-lg) var(--bp-radius-lg) 0 0;background:var(--bp-bg-elevated);">
            <img src="${esc(item.imageUrl)}" alt="${esc(item.name)}" style="width:100%;height:100%;object-fit:cover;" loading="lazy" onerror="this.style.display='none'">
          </div>`
-      : `<div style="height:80px;display:flex;align-items:center;justify-content:center;font-size:36px;background:rgba(255,255,255,0.03);border-radius:10px 10px 0 0;">🛍️</div>`;
+      : `<div style="height:80px;display:flex;align-items:center;justify-content:center;font-size:36px;background:var(--bp-bg-elevated);border-radius:var(--bp-radius-lg) var(--bp-radius-lg) 0 0;">🛍️</div>`;
     return `
-      <div class="futuristic-card neon-border" style="display:flex;flex-direction:column;overflow:hidden;border-radius:12px;">
+      <div class="sheet" style="display:flex;flex-direction:column;overflow:hidden;border-radius:var(--bp-radius-xl);border:1px solid var(--bp-border);">
         ${imgHtml}
-        <div style="padding:14px;flex:1;display:flex;flex-direction:column;gap:6px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-            <h4 style="margin:0;font-size:15px;color:#fff;line-height:1.3;">${esc(item.name)}</h4>
-            <span style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:${stockBg};color:${stockColor};white-space:nowrap;">${stockLabel}</span>
+        <div style="padding:var(--bp-space-4);flex:1;display:flex;flex-direction:column;gap:var(--bp-space-2);">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:var(--bp-space-2);">
+            <h4 style="margin:0;font-size:var(--bp-text-lg);color:var(--bp-text-main);line-height:1.3;font-weight:700;">${esc(item.name)}</h4>
+            <span class="badge ${item.inStock ? 'badge-success' : 'badge-danger'}" style="font-size:var(--bp-text-xs);padding:2px 8px;">${stockLabel}</span>
           </div>
-          ${item.category ? `<p style="margin:0;font-size:11px;color:var(--lavender);">${esc(item.category)}</p>` : ''}
-          ${item.description ? `<p style="margin:0;font-size:12px;color:var(--silver);line-height:1.4;">${esc(item.description)}</p>` : ''}
-          <p style="margin:0;font-size:16px;font-weight:800;color:var(--cyan);">${item.price > 0 ? `₹${item.price}` : 'Free'}</p>
-          <div style="display:flex;gap:8px;margin-top:8px;">
-            <button class="submit-btn catalog-edit-btn" data-id="${esc(item.id)}" style="flex:1;padding:7px 10px;font-size:11px;background:var(--deep);border:1px solid var(--violet);">Edit</button>
-            <button class="submit-btn catalog-delete-btn" data-id="${esc(item.id)}" style="flex:1;padding:7px 10px;font-size:11px;background:rgba(255,107,138,0.12);border:1px solid var(--coral);color:var(--coral);">Delete</button>
+          ${item.category ? `<p style="margin:0;font-size:var(--bp-text-xs);color:var(--bp-primary);font-weight:600;">${esc(item.category)}</p>` : ''}
+          ${item.description ? `<p style="margin:0;font-size:var(--bp-text-sm);color:var(--bp-text-secondary);line-height:1.4;">${esc(item.description)}</p>` : ''}
+          <p style="margin:0;font-size:var(--bp-text-xl);font-weight:800;color:var(--bp-text-main);">${item.price > 0 ? `₹${item.price}` : 'Free'}</p>
+          <div style="display:flex;gap:var(--bp-space-2);margin-top:auto;">
+            <button class="btn-primary btn-sm catalog-edit-btn" data-id="${esc(item.id)}" style="flex:1;padding:var(--bp-space-2) var(--bp-space-3);font-size:var(--bp-text-xs);">Edit</button>
+            <button class="btn-danger btn-sm catalog-delete-btn" data-id="${esc(item.id)}" style="flex:1;padding:var(--bp-space-2) var(--bp-space-3);font-size:var(--bp-text-xs);">Delete</button>
           </div>
         </div>
       </div>`;

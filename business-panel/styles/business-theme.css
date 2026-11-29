@@ -1,0 +1,120 @@
+/* ==========================================================================
+   ZAROORAT Business Panel — Design Token System (Light Mode SaaS)
+   Clean modern SaaS aesthetic inspired by Stripe + Linear
+   Totally distinct from Customer Site (dark glass) & Admin Panel (console dark)
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ── Canvas & Surface ── */
+  --bp-bg-app: #f8fafc;            /* App background: soft light slate */
+  --bp-bg-card: #ffffff;           /* Card / sheet surface: pure white */
+  --bp-bg-elevated: #f1f5f9;       /* Slightly elevated surface */
+  --bp-bg-input: #ffffff;          /* Input background */
+  --bp-bg-disabled: #f1f5f9;       /* Disabled state background */
+  --bp-bg-hover: #f8fafc;          /* Hover surface */
+  --bp-bg-active: #f1f5f9;         /* Active / pressed surface */
+
+  /* ── Borders ── */
+  --bp-border: #e2e8f0;            /* Default border */
+  --bp-border-hover: #cbd5e1;      /* Border on hover/focus */
+  --bp-border-focus: #4f46e5;      /* Focus ring border (primary) */
+  --bp-border-subtle: #f1f5f9;     /* Very subtle divider */
+
+  /* ── Typography Colors ── */
+  --bp-text-main: #0f172a;         /* Primary text: near-black slate */
+  --bp-text-secondary: #334155;    /* Secondary text */
+  --bp-text-muted: #64748b;        /* Muted / helper text */
+  --bp-text-inverse: #ffffff;      /* Text on dark/primary backgrounds */
+  --bp-text-placeholder: #94a3b8;  /* Placeholder text */
+
+  /* ── Brand / Accent ── */
+  --bp-primary: #4f46e5;           /* Indigo-600 (Linear-style primary) */
+  --bp-primary-hover: #4338ca;     /* Indigo-700 */
+  --bp-primary-active: #3730a3;    /* Indigo-800 */
+  --bp-primary-glow: rgba(79, 70, 229, 0.15); /* Focus ring glow */
+  --bp-primary-light: #eef2ff;     /* Indigo-50 (light tint) */
+
+  --bp-accent: #0ea5e9;            /* Sky-500 (secondary accent) */
+  --bp-accent-hover: #0284c7;      /* Sky-600 */
+  --bp-accent-light: #e0f2fe;      /* Sky-50 */
+
+  /* ── Semantic ── */
+  --bp-success: #10b981;           /* Emerald-500 */
+  --bp-success-light: #ecfdf5;     /* Emerald-50 */
+  --bp-success-hover: #059669;     /* Emerald-600 */
+
+  --bp-warning: #f59e0b;           /* Amber-500 */
+  --bp-warning-light: #fffbeb;     /* Amber-50 */
+  --bp-warning-hover: #d97706;     /* Amber-600 */
+
+  --bp-danger: #ef4444;            /* Red-500 */
+  --bp-danger-light: #fef2f2;      /* Red-50 */
+  --bp-danger-hover: #dc2626;      /* Red-600 */
+
+  --bp-info: #0ea5e9;              /* Sky-500 */
+  --bp-info-light: #e0f2fe;        /* Sky-50 */
+
+  /* ── Spacing (8pt grid) ── */
+  --bp-space-0: 0;
+  --bp-space-1: 4px;
+  --bp-space-2: 8px;
+  --bp-space-3: 12px;
+  --bp-space-4: 16px;
+  --bp-space-5: 20px;
+  --bp-space-6: 24px;
+  --bp-space-8: 32px;
+  --bp-space-10: 40px;
+  --bp-space-12: 48px;
+  --bp-space-16: 64px;
+  --bp-space-20: 80px;
+
+  /* ── Border Radius ── */
+  --bp-radius-sm: 6px;
+  --bp-radius-md: 10px;
+  --bp-radius-lg: 14px;
+  --bp-radius-xl: 20px;
+  --bp-radius-full: 9999px;
+
+  /* ── Shadows ── */
+  --bp-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --bp-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+  --bp-shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.04);
+  --bp-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.04);
+  --bp-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.08), 0 8px 10px -6px rgb(0 0 0 / 0.04);
+
+  /* ── Typography ── */
+  --bp-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --bp-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  --bp-text-xs: 0.75rem;    /* 12px */
+  --bp-text-sm: 0.875rem;   /* 14px */
+  --bp-text-base: 1rem;     /* 16px */
+  --bp-text-lg: 1.125rem;   /* 18px */
+  --bp-text-xl: 1.25rem;    /* 20px */
+  --bp-text-2xl: 1.5rem;    /* 24px */
+  --bp-text-3xl: 1.875rem;  /* 30px */
+  --bp-text-4xl: 2.25rem;   /* 36px */
+
+  --bp-font-weight-normal: 400;
+  --bp-font-weight-medium: 500;
+  --bp-font-weight-semibold: 600;
+  --bp-font-weight-bold: 700;
+  --bp-font-weight-extrabold: 800;
+
+  --bp-line-height-tight: 1.25;
+  --bp-line-height-normal: 1.5;
+  --bp-line-height-relaxed: 1.75;
+
+  /* ── Motion ── */
+  --bp-duration-fast: 150ms;
+  --bp-duration-base: 250ms;
+  --bp-ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --bp-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ── Layout ── */
+  --bp-sidebar-width: 260px;
+  --bp-topbar-height: 64px;
+  --bp-container-max: 1200px;
+}

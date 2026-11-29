@@ -47,6 +47,101 @@ function saveCart() {
   updateCartBadge();
 }
 
+function openProductDetail(business) {
+  const backdrop = document.getElementById('productDetailBackdrop');
+  const content = document.getElementById('productDetailContent');
+  if (!backdrop || !content) return;
+
+  const productsHtml = Array.isArray(business.products) && business.products.length > 0
+    ? business.products.map(p => {
+        const pName = typeof p === 'object' && p !== null ? p.name : p;
+        const pPrice = typeof p === 'object' && p !== null ? (p.price || 0) : 0;
+        return `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <div>
+              <div style="font-weight:600; font-size:15px;">${esc(pName)}</div>
+              ${pPrice > 0 ? `<div style="color:var(--cyan); font-weight:700; margin-top:4px;">₹${pPrice}</div>` : ''}
+            </div>
+            <button type="button" class="tactile-add-btn add-to-cart-btn"
+              data-biz-id="${esc(business.id)}"
+              data-biz-name="${esc(business.name)}"
+              data-prod-name="${esc(pName)}"
+              data-prod-price="${pPrice}">
+              + Add
+            </button>
+          </div>
+        `;
+      }).join('')
+    : '<p style="color:var(--text-muted);">No products listed yet.</p>';
+
+  content.innerHTML = `
+    <div class="product-detail-layout">
+      <div class="product-hero">
+        <div class="hero-image-display" style="background:linear-gradient(135deg,#20265a,#11172b);">
+          ${esc(business.icon || '✦')}
+        </div>
+        <div class="luxury-gallery">
+          <div class="luxury-thumb active" style="background:#20265a;"></div>
+          <div class="luxury-thumb" style="background:#1c323a;"></div>
+          <div class="luxury-thumb" style="background:#3a1c38;"></div>
+        </div>
+      </div>
+
+      <div class="product-info">
+        <span class="glass-badge">${esc(business.tag || 'Listing')}</span>
+        <h2 class="product-title">${esc(business.name)}</h2>
+        <p class="product-meta">${esc(business.meta || business.category || '')}</p>
+
+        <div class="product-stats">
+          <span class="rating">★ ${esc(business.rating)} (${esc(business.reviews)})</span>
+          <span class="location">📍 ${esc(business.area || business.city || '')}</span>
+        </div>
+
+        <div class="product-products-list">
+          <h4 class="section-title">Menu / Products</h4>
+          <div class="products-scroll">${productsHtml}</div>
+        </div>
+      </div>
+
+      <div class="product-actions-bar">
+        <button type="button" class="primary-btn checkout-now-btn">
+          Checkout Items
+        </button>
+      </div>
+    </div>
+  `;
+
+  backdrop.hidden = false;
+  document.body.classList.add('modal-open');
+
+  content.querySelectorAll('.add-to-cart-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      addToCart(btn.dataset.bizId, btn.dataset.bizName, btn.dataset.prodName, Number(btn.dataset.prodPrice || 0));
+      btn.classList.add('success');
+      const original = btn.textContent;
+      btn.textContent = 'Added ✓';
+      setTimeout(() => {
+        btn.classList.remove('success');
+        btn.textContent = original;
+      }, 900);
+    });
+  });
+}
+
+function closeProductDetail() {
+  const backdrop = document.getElementById('productDetailBackdrop');
+  if (backdrop) backdrop.hidden = true;
+  document.body.classList.remove('modal-open');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const closeBtn = document.getElementById('productDetailClose');
+  const backdrop = document.getElementById('productDetailBackdrop');
+  if (closeBtn) closeBtn.addEventListener('click', closeProductDetail);
+  if (backdrop) backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeProductDetail(); });
+});
+
 function updateCartBadge() {
   const btn = document.getElementById('cartTrigger');
   const total = Object.values(cart).reduce((sum, bizGroup) => {
@@ -228,29 +323,100 @@ async function loadLocations() {
   } catch (error) { console.warn('Locations could not load', error); }
 }
 
+/* Smart Location Search — replaces cascading State → City → Area dropdowns */
+const locationSearchInput = document.getElementById('locationSearchInput');
+const locationSuggestionsPanel = document.getElementById('locationSuggestionsPanel');
+const locationSuggestionsOptions = document.getElementById('locationSuggestionsOptions');
+const stateSelect = document.getElementById('stateSelect');
+const citySelect = document.getElementById('citySelect');
+const areaSelect = document.getElementById('areaSelect');
+
+let locationSuggestions = [];
+let locationHighlightIndex = -1;
+
+function buildLocationSuggestions(locationsData) {
+  const suggestions = [];
+  for (const region of (locationsData.regions || [])) {
+    for (const city of (region.cities || [])) {
+      suggestions.push({ area: '', city: city.name, state: region.name, label: `${city.name}, ${region.name}`, type: region.type });
+      for (const area of (city.areas || [])) {
+        suggestions.push({ area, city: city.name, state: region.name, label: `${area}, ${city.name}, ${region.name}`, type: 'AREA' });
+      }
+    }
+  }
+  return suggestions;
+}
+
+function renderLocationSuggestions(list) {
+  if (!list.length) { locationSuggestionsOptions.innerHTML = '<div style="padding:9px 12px;color:var(--text-subtle);font-size:13px;">No matching locations found</div>'; return; }
+  locationSuggestionsOptions.innerHTML = list.map((item, idx) => {
+    const isHighlighted = idx === locationHighlightIndex;
+    return `<div class="dropdown-option ${isHighlighted ? 'highlighted' : ''}" data-area="${esc(item.area)}" data-city="${esc(item.city)}" data-state="${esc(item.state)}" role="option">${esc(item.label)}</div>`;
+  }).join('');
+}
+
+function filterLocationSuggestions(q) {
+  const query = q.toLowerCase().trim();
+  if (!query) return [];
+  return locationSuggestions.filter(item => item.label.toLowerCase().includes(query) || item.city.toLowerCase().includes(query) || item.state.toLowerCase().includes(query) || item.area.toLowerCase().includes(query));
+}
+
+function selectLocationSuggestion(area, city, state) {
+  areaSelect.value = area;
+  citySelect.value = city;
+  stateSelect.value = state;
+  locationSearchInput.value = `${area ? area + ', ' : ''}${city}, ${state}`;
+  locationSuggestionsPanel.hidden = true;
+  locationHighlightIndex = -1;
+  search(false);
+}
+
+function clearLocationSelection() {
+  areaSelect.value = '';
+  citySelect.value = '';
+  stateSelect.value = '';
+  locationSearchInput.value = '';
+  locationSuggestionsPanel.hidden = true;
+  locationHighlightIndex = -1;
+  search(false);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-  stateDropdown = new CustomDropdown({ containerId: 'stateDropdown', triggerId: 'stateTrigger', valueId: 'stateValue', panelId: 'statePanel', searchId: 'stateSearch', optionsId: 'stateOptions', hiddenInputId: 'stateSelect', placeholder: 'Select State or UT', onSelect: (stateName) => {
-    const region = locations.regions.find(r => r.name === stateName);
-    const cities = region?.cities || [];
-    cityDropdown.setValue('', 'Select City');
-    areaDropdown.setValue('', 'Area (optional)');
-    cityDropdown.setItems(cities.map(c => ({ value: c.name, label: c.name })));
-    cityDropdown.setDisabled(cities.length === 0);
-    areaDropdown.setItems([]);
-    areaDropdown.setDisabled(true);
-    search(false);
-  }});
-  cityDropdown = new CustomDropdown({ containerId: 'cityDropdown', triggerId: 'cityTrigger', valueId: 'cityValue', panelId: 'cityPanel', searchId: 'citySearch', optionsId: 'cityOptions', hiddenInputId: 'citySelect', placeholder: 'Select City first', onSelect: (cityName) => {
-    const region = locations.regions.find(r => r.name === stateDropdown.selectedValue);
-    const city = region?.cities?.find(c => c.name === cityName);
-    const areas = city?.areas || [];
-    areaDropdown.setValue('', 'Area (optional)');
-    areaDropdown.setItems(areas.map(a => ({ value: a, label: a })));
-    areaDropdown.setDisabled(areas.length === 0);
-    search(false);
-  }});
-  areaDropdown = new CustomDropdown({ containerId: 'areaDropdown', triggerId: 'areaTrigger', valueId: 'areaValue', panelId: 'areaPanel', searchId: 'areaSearch', optionsId: 'areaOptions', hiddenInputId: 'areaSelect', placeholder: 'Area (optional)', onSelect: () => search(false) });
+  loadLocations().then(() => { locationSuggestions = buildLocationSuggestions(locations); });
+
+  locationSearchInput.addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    const filtered = filterLocationSuggestions(q);
+    locationHighlightIndex = -1;
+    renderLocationSuggestions(filtered);
+    locationSuggestionsPanel.hidden = !filtered.length;
+  });
+
+  locationSearchInput.addEventListener('keydown', (e) => {
+    const optionElements = Array.from(locationSuggestionsOptions.querySelectorAll('.dropdown-option'));
+    if (e.key === 'ArrowDown') { e.preventDefault(); locationHighlightIndex = Math.min(locationHighlightIndex + 1, optionElements.length - 1); updateLocationHighlight(optionElements); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); locationHighlightIndex = Math.max(locationHighlightIndex - 1, 0); updateLocationHighlight(optionElements); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (locationHighlightIndex >= 0 && optionElements[locationHighlightIndex]) { const el = optionElements[locationHighlightIndex]; selectLocationSuggestion(el.dataset.area, el.dataset.city, el.dataset.state); } }
+    else if (e.key === 'Escape') { locationSuggestionsPanel.hidden = true; locationHighlightIndex = -1; }
+  });
+
+  locationSuggestionsOptions.addEventListener('click', (e) => { const option = e.target.closest('.dropdown-option'); if (!option) return; selectLocationSuggestion(option.dataset.area, option.dataset.city, option.dataset.state); });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.location-search-wrap') && !e.target.closest('.dropdown-panel.location-suggestions-panel')) {
+      locationSuggestionsPanel.hidden = true;
+      locationHighlightIndex = -1;
+    }
+  });
+
   loadLocations();
+});
+
+function updateLocationHighlight(optionElements) {
+  optionElements.forEach((el, idx) => {
+    if (idx === locationHighlightIndex) { el.classList.add('highlighted'); el.scrollIntoView({ block: 'nearest' }); }
+    else el.classList.remove('highlighted');
+  });
 });
 
 categoryGrid.innerHTML = categories.map((category, index) => `<div class="category-card ${index === 0 ? 'active' : ''}" data-category="${esc(category[1])}" role="button" tabindex="0"><div class="cat-icon">${category[0]}</div><b>${esc(category[1])}</b><small>${esc(category[2])}</small></div>`).join('');
@@ -465,15 +631,32 @@ let currentAccessToken = readCustomerToken();
 let pendingPhone = '';
 
 function openAuthModal() {
-  if (authBackdrop) authBackdrop.hidden = false;
-  if (authPhone) authPhone.focus();
+  if (authBackdrop) {
+    authBackdrop.hidden = false;
+    document.body.classList.add('auth-modal-open');
+    // GSAP-powered glass entrance animation
+    if (typeof gsap !== 'undefined') {
+      gsap.fromTo(authBackdrop, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' });
+      gsap.fromTo('#authModal', { y: 20, scale: 0.98, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.5, ease: 'power3.out' });
+    }
+    if (authPhone) authPhone.focus();
+  }
 }
 
 function closeAuthModal() {
-  if (authBackdrop) authBackdrop.hidden = true;
+  if (authBackdrop) {
+    if (typeof gsap !== 'undefined') {
+      gsap.to('#authModal', { y: 20, scale: 0.98, opacity: 0, duration: 0.3, ease: 'power2.in', onComplete: () => { authBackdrop.hidden = true; document.body.classList.remove('auth-modal-open'); } });
+      gsap.to(authBackdrop, { opacity: 0, duration: 0.3, ease: 'power2.in' });
+    } else {
+      authBackdrop.hidden = true;
+      document.body.classList.remove('auth-modal-open');
+    }
+  }
   if (authForm) authForm.reset();
   if (otpField) otpField.hidden = true;
-  if (authSubmit) authSubmit.textContent = 'Request OTP';
+  if (authSubmit) authSubmit.textContent = 'Continue with OTP <span>→</span>';
+  if (authMsg) authMsg.textContent = '';
   pendingPhone = '';
 }
 

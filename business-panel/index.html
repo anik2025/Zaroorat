@@ -7,211 +7,252 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles/business-theme.css" />
+  <link rel="stylesheet" href="styles/layout.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
 </head>
 <body>
+  <!-- Topbar -->
   <header class="topbar">
-    <div class="brand">
-      <svg class="brand-logo" width="30" height="30" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="36" height="36" rx="12" fill="url(#z-grad-bp)"/>
-        <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <defs>
-          <linearGradient id="z-grad-bp" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#7657ff"/>
-            <stop offset="0.5" stop-color="#20b8ff"/>
-            <stop offset="1" stop-color="#00e5ff"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <span>ZARO<span>ORAT</span></span><small>BUSINESS</small>
+    <div class="topbar-left">
+      <a class="brand" href="#dashboard" aria-label="ZAROORAT Business home">
+        <svg class="brand-logo" width="26" height="26" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="36" height="36" rx="12" fill="url(#z-grad-bp)"/>
+          <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="z-grad-bp" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#4f46e5"/>
+              <stop offset="0.5" stop-color="#0ea5e9"/>
+              <stop offset="1" stop-color="#00e5ff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span>ZARO<span>ORAT</span></span><small>BUSINESS</small>
+      </a>
     </div>
-    <nav class="nav-links" id="mainNav" hidden>
-      <button id="navDashboard" class="nav-btn active">Dashboard</button>
-      <button id="navCatalog" class="nav-btn">Catalog</button>
-      <button id="navRegister" class="nav-btn">Add Business</button>
-    </nav>
-    <a href="../customer-site/index.html">← Customer Site</a>
+    <div class="topbar-right">
+      <a href="../customer-site/index.html" class="btn-ghost btn-sm">← Customer Site</a>
+      <button class="btn-icon" id="userMenuBtn" aria-label="Account menu">⋮</button>
+    </div>
   </header>
-  <main class="page">
-    <!-- Login Section -->
-    <section id="login-section" class="form-card">
-      <div class="form-heading">
-        <div>
-          <span class="eyebrow">OWNER ACCESS</span>
-          <h2>Business Owner Login</h2>
-          <p>Verify your phone number to access your business dashboard.</p>
+
+  <div class="page-wrapper">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-inner">
+        <nav class="sidebar-nav">
+          <button class="sidebar-item active" id="navDashboard" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            Dashboard
+          </button>
+          <button class="sidebar-item" id="navCatalog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10H7z"/><path d="M7 7l10 10"/></svg>
+            Catalog
+          </button>
+          <button class="sidebar-item" id="navRegister">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            Add Business
+          </button>
+        </nav>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-footer">
+          <button class="btn-danger btn-sm" id="logoutBtn" style="width:100%">Logout</button>
         </div>
       </div>
-      <form id="loginForm" novalidate>
-        <label class="input-label">Mobile Number *
-          <div class="phone-input-wrap"><span class="prefix">+91</span><input name="phone" required type="tel" inputmode="numeric" placeholder="10 digit number" maxlength="10"></div>
-        </label>
-        <div id="otp-field" hidden>
-           <label class="input-label" style="margin-top:15px">Enter OTP *<input name="otp" type="text" placeholder="6-digit code"></label>
-        </div>
-        <div class="form-actions" style="margin-top:20px">
-          <button class="submit-btn" id="loginBtn" type="submit">Request OTP <span>→</span></button>
-        </div>
-        <div class="form-message" id="loginMessage" role="status"></div>
-      </form>
-    </section>
+    </aside>
 
-    <!-- Dashboard Section -->
-    <section id="dashboard-section" class="form-card" hidden>
-      <div class="form-heading">
-        <h2 id="dashboard-title">My Dashboard</h2>
-        <button id="logoutBtn" class="submit-btn" style="background:var(--muted)">Logout</button>
-      </div>
-      <div id="dashboard-content">
-        <!-- Stats, My Businesses, Enquiries will be rendered here -->
-      </div>
-      <div class="form-message" id="dashboardMessage" role="status"></div>
-    </section>
-
-    <!-- Catalog Section -->
-    <section id="catalog-section" class="form-card" hidden>
-      <div class="form-heading">
-        <div>
-          <span class="eyebrow">PRODUCT CATALOG</span>
-          <h2>Catalog &amp; Products</h2>
-          <p>Add and manage the products or services you offer.</p>
-        </div>
-      </div>
-      <div id="catalog-business-selector" style="margin-bottom:20px;">
-        <label class="input-label" style="max-width:340px;">Select Business
-          <select id="catalogBizSelect" style="width:100%;padding:10px;margin-top:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:#fff;font-size:14px;outline:none;">
-            <option value="">— choose a business —</option>
-          </select>
-        </label>
-      </div>
-      <div id="catalog-content" hidden>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-          <h3 style="margin:0;font-size:18px;font-family:'Plus Jakarta Sans';" id="catalogBizTitle"></h3>
-          <button class="submit-btn" id="addCatalogItemBtn" style="padding:10px 16px;font-size:12px;">+ Add Item</button>
-        </div>
-        <div id="catalog-items-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;"></div>
-      </div>
-      <div class="form-message" id="catalogMessage" role="status"></div>
-    </section>
-
-    <!-- Add / Edit Catalog Item Modal (injected dynamically) -->
-
-    <!-- Registration Section (Originally main content) -->
-    <section id="register-section" class="form-card" hidden>
-      <form id="businessForm" novalidate>
-        <div class="form-grid">
-          <label class="input-label">Business Name *<input name="name" required placeholder="e.g. Royal Tiffin & Caterers" maxlength="80"></label>
-
-          <label class="input-label">Category *
-            <div class="custom-dropdown" id="categoryDropdown">
-              <button type="button" class="dropdown-trigger" id="categoryTrigger" aria-expanded="false">
-                <span class="dropdown-value is-placeholder" id="categoryValue">Select category</span>
-                <span class="dropdown-chevron">▼</span>
-              </button>
-              <div class="dropdown-panel" id="categoryPanel" hidden>
-                <div class="dropdown-search-wrap">
-                  <input type="text" class="dropdown-search-input" id="categorySearch" placeholder="Search category..." autocomplete="off">
-                </div>
-                <div class="dropdown-options" id="categoryOptions" role="listbox"></div>
-              </div>
-              <input type="hidden" name="category" id="categorySelect" required value="">
+    <!-- Page Content -->
+    <main class="page-content">
+      <div class="page">
+        <!-- Login Section -->
+        <section id="login-section" class="sheet">
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">OWNER ACCESS</span>
+              <h2>Business Owner Login</h2>
             </div>
-          </label>
-
-          <label class="input-label">Owner Name *<input name="ownerName" required placeholder="Your full name" maxlength="80"></label>
-
-          <label class="input-label">Mobile Number *
-            <div class="phone-input-wrap"><span class="prefix">+91</span><input name="phone" required type="tel" inputmode="numeric" placeholder="10 digit number" maxlength="10"></div>
-          </label>
-
-          <label class="input-label">WhatsApp Number
-            <div class="phone-input-wrap"><span class="prefix">+91</span><input name="whatsapp" type="tel" inputmode="numeric" placeholder="If different from mobile" maxlength="10"></div>
-          </label>
-          <div class="same-as-mobile-wrap" style="grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: -6px; margin-bottom: 4px;">
-            <input type="checkbox" id="sameAsRegistered" style="width: 16px; height: 16px; accent-color: var(--violet); cursor: pointer;">
-            <label for="sameAsRegistered" style="font-size: 12px; font-weight: 500; color: var(--silver); cursor: pointer; display: inline;">Same as registered number</label>
           </div>
-
-          <label class="input-label">State / UT *
-            <div class="custom-dropdown" id="stateDropdown">
-              <button type="button" class="dropdown-trigger" id="stateTrigger" aria-expanded="false">
-                <span class="dropdown-value is-placeholder" id="stateValue">Select State / UT</span>
-                <span class="dropdown-chevron">▼</span>
-              </button>
-              <div class="dropdown-panel" id="statePanel" hidden>
-                <div class="dropdown-search-wrap">
-                  <input type="text" class="dropdown-search-input" id="stateSearch" placeholder="Search State / UT..." autocomplete="off">
-                </div>
-                <div class="dropdown-options" id="stateOptions" role="listbox"></div>
+          <div class="sheet-body">
+            <form id="loginForm" novalidate>
+              <label class="input-label">Mobile Number *
+                <div class="phone-input-wrap"><span class="prefix">+91</span><input name="phone" required type="tel" inputmode="numeric" placeholder="10 digit number" maxlength="10"></div>
+              </label>
+              <div id="otp-field" hidden>
+                 <label class="input-label" style="margin-top:15px">Enter OTP *<input name="otp" type="text" placeholder="6-digit code"></label>
               </div>
-              <input type="hidden" name="state" id="stateSelect" required value="">
-            </div>
-          </label>
-
-          <label class="input-label">City *
-            <div class="custom-dropdown" id="cityDropdown">
-              <button type="button" class="dropdown-trigger" id="cityTrigger" aria-expanded="false" disabled>
-                <span class="dropdown-value is-placeholder" id="cityValue">Select State first</span>
-                <span class="dropdown-chevron">▼</span>
-              </button>
-              <div class="dropdown-panel" id="cityPanel" hidden>
-                <div class="dropdown-search-wrap">
-                  <input type="text" class="dropdown-search-input" id="citySearch" placeholder="Search City..." autocomplete="off">
-                </div>
-                <div class="dropdown-options" id="cityOptions" role="listbox"></div>
+              <div class="form-actions" style="margin-top:20px">
+                <button class="btn-primary" id="loginBtn" type="submit">Request OTP <span>→</span></button>
               </div>
-              <input type="hidden" name="city" id="citySelect" required value="">
-            </div>
-          </label>
+              <div class="form-message" id="loginMessage" role="status"></div>
+            </form>
+          </div>
+        </section>
 
-          <label class="input-label">Area / Locality *
-            <div class="custom-dropdown" id="areaDropdown">
-              <button type="button" class="dropdown-trigger" id="areaTrigger" aria-expanded="false" disabled>
-                <span class="dropdown-value is-placeholder" id="areaValue">Select City first</span>
-                <span class="dropdown-chevron">▼</span>
-              </button>
-              <div class="dropdown-panel" id="areaPanel" hidden>
-                <div class="dropdown-search-wrap">
-                  <input type="text" class="dropdown-search-input" id="areaSearch" placeholder="Search Area..." autocomplete="off">
-                </div>
-                <div class="dropdown-options" id="areaOptions" role="listbox"></div>
+        <!-- Dashboard Section -->
+        <section id="dashboard-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">MY DASHBOARD</span>
+              <h2 id="dashboard-title">Dashboard</h2>
+            </div>
+            <button class="btn-primary" id="logoutBtnTop">Logout</button>
+          </div>
+          <div class="sheet-body">
+            <div id="dashboard-content">
+              <!-- Metric cards, My Businesses, Enquiries will be rendered here -->
+            </div>
+            <div class="form-message" id="dashboardMessage" role="status"></div>
+          </div>
+        </section>
+
+        <!-- Catalog Section -->
+        <section id="catalog-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">PRODUCT CATALOG</span>
+              <h2>Catalog &amp; Products</h2>
+            </div>
+          </div>
+          <div class="sheet-body">
+            <div id="catalog-business-selector" style="margin-bottom:var(--bp-space-6);">
+              <label class="input-label" style="max-width:340px;">Select Business
+                <select id="catalogBizSelect" style="width:100%;padding:var(--bp-space-3);margin-top:var(--bp-space-2);background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);color:var(--bp-text-main);font-size:var(--bp-text-base);outline:none;">
+                  <option value="">— choose a business —</option>
+                </select>
+              </label>
+            </div>
+            <div id="catalog-content" hidden>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--bp-space-5);">
+                <h3 style="margin:0;font-size:var(--bp-text-lg);font-family:var(--bp-font-display);" id="catalogBizTitle"></h3>
+                <button class="btn-primary btn-sm" id="addCatalogItemBtn" style="padding:var(--bp-space-2) var(--bp-space-4);font-size:var(--bp-text-xs);">+ Add Item</button>
               </div>
-              <input type="hidden" name="area" id="areaSelect" required value="">
+              <div id="catalog-items-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--bp-space-4);"></div>
             </div>
-          </label>
+            <div class="form-message" id="catalogMessage" role="status"></div>
+          </div>
+        </section>
 
-          <label class="wide input-label">Full Address *<input name="address" required placeholder="Shop/house number, street, landmark" maxlength="180"></label>
-          <label class="wide input-label">Business Description
-            <textarea name="description" rows="4" maxlength="500" placeholder="What services or products do you offer? You can include price range or working hours."></textarea>
-          </label>
-          <label class="wide input-label">Products / Services Offered (comma separated)
-            <textarea name="products" rows="2" maxlength="500" placeholder="e.g. Tiffin service, Corporate catering, Monthly plans"></textarea>
-          </label>
-          <label class="wide input-label">Pricing Info
-            <input name="pricing" placeholder="e.g. Starts from ₹1500/month or ₹50 per meal" maxlength="150">
-          </label>
-          <label class="wide input-label">Image URLs (comma separated)
-            <input name="images" placeholder="e.g. https://example.com/image1.jpg, https://example.com/image2.jpg" maxlength="500">
-          </label>
-        </div>
-        <div class="consent">
-          <input id="consent" type="checkbox" required>
-          <label for="consent">I confirm that the information provided is accurate and ZAROORAT may contact me regarding this listing.</label>
-        </div>
-        <div class="form-actions">
-          <span class="secure">🔒 Your details are used strictly for listing verification.</span>
-          <button class="submit-btn" type="submit">Submit for Approval <span>→</span></button>
-        </div>
-        <div class="form-message" id="formMessage" role="status"></div>
-      </form>
-    </section>
-  </main>
-  <footer>
-    <span>© 2026 ZAROORAT</span>
-    <span>Find everything you need, in one place.</span>
-  </footer>
+        <!-- Registration Section -->
+        <section id="register-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">NEW LISTING</span>
+              <h2>Register Your Business</h2>
+            </div>
+          </div>
+          <div class="sheet-body">
+            <form id="businessForm" novalidate>
+              <div class="form-grid">
+                <label class="input-label">Business Name *<input name="name" required placeholder="e.g. Royal Tiffin & Caterers" maxlength="80"></label>
+
+                <label class="input-label">Category *
+                  <div class="custom-dropdown" id="categoryDropdown">
+                    <button type="button" class="dropdown-trigger" id="categoryTrigger" aria-expanded="false">
+                      <span class="dropdown-value is-placeholder" id="categoryValue">Select category</span>
+                      <span class="dropdown-chevron">▼</span>
+                    </button>
+                    <div class="dropdown-panel" id="categoryPanel" hidden>
+                      <div class="dropdown-search-wrap">
+                        <input type="text" class="dropdown-search-input" id="categorySearch" placeholder="Search category..." autocomplete="off">
+                      </div>
+                      <div class="dropdown-options" id="categoryOptions" role="listbox"></div>
+                    </div>
+                    <input type="hidden" name="category" id="categorySelect" required value="">
+                  </div>
+                </label>
+
+                <label class="input-label">Owner Name *<input name="ownerName" required placeholder="Your full name" maxlength="80"></label>
+
+                <label class="input-label">Mobile Number *
+                  <div class="phone-input-wrap"><span class="prefix">+91</span><input name="phone" required type="tel" inputmode="numeric" placeholder="10 digit number" maxlength="10"></div>
+                </label>
+
+                <label class="input-label">WhatsApp Number
+                  <div class="phone-input-wrap"><span class="prefix">+91</span><input name="whatsapp" type="tel" inputmode="numeric" placeholder="If different from mobile" maxlength="10"></div>
+                </label>
+                <div class="same-as-mobile-wrap" style="grid-column: 1 / -1; display: flex; align-items: center; gap: var(--bp-space-2); margin-top: -6px; margin-bottom: var(--bp-space-2);">
+                  <input type="checkbox" id="sameAsRegistered" style="width: 16px; height: 16px; accent-color: var(--bp-primary); cursor: pointer;">
+                  <label for="sameAsRegistered" style="font-size: var(--bp-text-sm); font-weight: var(--bp-font-weight-medium); color: var(--bp-text-muted); cursor: pointer; display: inline;">Same as registered number</label>
+                </div>
+
+                <label class="input-label">State / UT *
+                  <div class="custom-dropdown" id="stateDropdown">
+                    <button type="button" class="dropdown-trigger" id="stateTrigger" aria-expanded="false">
+                      <span class="dropdown-value is-placeholder" id="stateValue">Select State / UT</span>
+                      <span class="dropdown-chevron">▼</span>
+                    </button>
+                    <div class="dropdown-panel" id="statePanel" hidden>
+                      <div class="dropdown-search-wrap">
+                        <input type="text" class="dropdown-search-input" id="stateSearch" placeholder="Search State / UT..." autocomplete="off">
+                      </div>
+                      <div class="dropdown-options" id="stateOptions" role="listbox"></div>
+                    </div>
+                    <input type="hidden" name="state" id="stateSelect" required value="">
+                  </div>
+                </label>
+
+                <label class="input-label">City *
+                  <div class="custom-dropdown" id="cityDropdown">
+                    <button type="button" class="dropdown-trigger" id="cityTrigger" aria-expanded="false" disabled>
+                      <span class="dropdown-value is-placeholder" id="cityValue">Select State first</span>
+                      <span class="dropdown-chevron">▼</span>
+                    </button>
+                    <div class="dropdown-panel" id="cityPanel" hidden>
+                      <div class="dropdown-search-wrap">
+                        <input type="text" class="dropdown-search-input" id="citySearch" placeholder="Search City..." autocomplete="off">
+                      </div>
+                      <div class="dropdown-options" id="cityOptions" role="listbox"></div>
+                    </div>
+                    <input type="hidden" name="city" id="citySelect" required value="">
+                  </div>
+                </label>
+
+                <label class="input-label">Area / Locality *
+                  <div class="custom-dropdown" id="areaDropdown">
+                    <button type="button" class="dropdown-trigger" id="areaTrigger" aria-expanded="false" disabled>
+                      <span class="dropdown-value is-placeholder" id="areaValue">Select City first</span>
+                      <span class="dropdown-chevron">▼</span>
+                    </button>
+                    <div class="dropdown-panel" id="areaPanel" hidden>
+                      <div class="dropdown-search-wrap">
+                        <input type="text" class="dropdown-search-input" id="areaSearch" placeholder="Search Area..." autocomplete="off">
+                      </div>
+                      <div class="dropdown-options" id="areaOptions" role="listbox"></div>
+                    </div>
+                    <input type="hidden" name="area" id="areaSelect" required value="">
+                  </div>
+                </label>
+
+                <label class="wide input-label">Full Address *<input name="address" required placeholder="Shop/house number, street, landmark" maxlength="180"></label>
+                <label class="wide input-label">Business Description
+                  <textarea name="description" rows="4" maxlength="500" placeholder="What services or products do you offer? You can include price range or working hours."></textarea>
+                </label>
+                <label class="wide input-label">Products / Services Offered (comma separated)
+                  <textarea name="products" rows="2" maxlength="500" placeholder="e.g. Tiffin service, Corporate catering, Monthly plans"></textarea>
+                </label>
+                <label class="wide input-label">Pricing Info
+                  <input name="pricing" placeholder="e.g. Starts from ₹1500/month or ₹50 per meal" maxlength="150">
+                </label>
+                <label class="wide input-label">Image URLs (comma separated)
+                  <input name="images" placeholder="e.g. https://example.com/image1.jpg, https://example.com/image2.jpg" maxlength="500">
+                </label>
+              </div>
+              <div class="consent">
+                <input id="consent" type="checkbox" required>
+                <label for="consent">I confirm that the information provided is accurate and ZAROORAT may contact me regarding this listing.</label>
+              </div>
+              <div class="form-actions">
+                <span class="secure">🔒 Your details are used strictly for listing verification.</span>
+                <button class="btn-primary" type="submit">Submit for Approval <span>→</span></button>
+              </div>
+              <div class="form-message" id="formMessage" role="status"></div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
 
   <!-- Unified Auth Modal -->
   <div class="modal-backdrop" id="authBackdrop" hidden>
@@ -224,15 +265,15 @@
         <form id="authForm">
           <label class="input-label" style="text-align: left; display: block; margin-bottom: 15px;">
             Mobile Number
-            <input type="tel" name="phone" id="authPhone" required placeholder="10 digit number" maxlength="10" style="width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: #fff;">
+            <input type="tel" name="phone" id="authPhone" required placeholder="10 digit number" maxlength="10" style="width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid var(--bp-border); background: var(--bp-bg-input); color: var(--bp-text-main);">
           </label>
           <div id="otpField" hidden style="margin-bottom: 15px;">
              <label class="input-label" style="text-align: left; display: block;">
                OTP
-               <input type="text" name="otp" id="authOtp" placeholder="6-digit code" style="width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: #fff;">
+               <input type="text" name="otp" id="authOtp" placeholder="6-digit code" style="width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid var(--bp-border); background: var(--bp-bg-input); color: var(--bp-text-main);">
              </label>
           </div>
-          <button class="submit-btn" type="submit" id="authSubmit" style="width: 100%;">Request OTP</button>
+          <button class="btn-primary" type="submit" id="authSubmit" style="width: 100%;">Request OTP</button>
         </form>
       </div>
     </div>
