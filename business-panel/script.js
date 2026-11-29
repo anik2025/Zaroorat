@@ -5,7 +5,7 @@ const loginSection = document.getElementById('login-section');
 const dashboardSection = document.getElementById('dashboard-section');
 const registerSection = document.getElementById('register-section');
 const catalogSection = document.getElementById('catalog-section');
-const mainNav = document.getElementById('mainNav');
+const sidebarNav = document.getElementById('sidebar');
 const navDashboard = document.getElementById('navDashboard');
 const navCatalog = document.getElementById('navCatalog');
 const navRegister = document.getElementById('navRegister');
@@ -24,7 +24,7 @@ let ownerOrders = [];
 // Registration Form Elements
 const form = document.getElementById('businessForm');
 const message = document.getElementById('formMessage');
-const button = form.querySelector('.submit-btn');
+const submitButton = form.querySelector('.btn-primary');
 
 let currentSessionToken = localStorage.getItem('zaroorat_owner_token') || '';
 let currentUserPhone = localStorage.getItem('zaroorat_owner_phone') || '';
@@ -307,8 +307,8 @@ document.addEventListener('DOMContentLoaded', () => {
       images: splitList(formData.get('images'))
     };
 
-    button.disabled = true;
-    button.textContent = 'Submitting...';
+    submitButton.disabled = true;
+    submitButton.textContent = 'Submitting...';
     try {
       const response = await fetch(`${API}/businesses`, {
         method: 'POST',
@@ -332,8 +332,8 @@ document.addEventListener('DOMContentLoaded', () => {
       message.textContent = error.message || 'Unable to submit the business listing.';
       message.className = 'form-message error';
     } finally {
-      button.disabled = false;
-      button.innerHTML = 'Submit for Approval <span>→</span>';
+      submitButton.disabled = false;
+      submitButton.innerHTML = 'Submit for Approval <span>→</span>';
     }
   });
 
@@ -377,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.removeItem('zaroorat_owner_phone');
     currentSessionToken = '';
     currentUserPhone = '';
-    mainNav.hidden = true;
+    sidebarNav.hidden = true;
     dashboardSection.hidden = true;
     registerSection.hidden = true;
     loginSection.hidden = false;
@@ -441,7 +441,7 @@ loginForm.addEventListener('submit', async (e) => {
       loginForm.reset();
       otpField.hidden = true;
       loginSection.hidden = true;
-      mainNav.hidden = false;
+      sidebarNav.hidden = false;
       navDashboard.classList.add('active');
       navRegister.classList.remove('active');
       dashboardSection.hidden = false;
@@ -492,13 +492,13 @@ async function checkAuthAndRender() {
     loginSection.hidden = false;
     dashboardSection.hidden = true;
     registerSection.hidden = true;
-    mainNav.hidden = true;
+    sidebarNav.hidden = true;
     return;
   }
 
   // Verify token by loading dashboard data
   loginSection.hidden = true;
-  mainNav.hidden = false;
+  sidebarNav.hidden = false;
   navDashboard.classList.add('active');
   dashboardSection.hidden = false;
   loadDashboardData();
@@ -522,7 +522,7 @@ async function loadDashboardData() {
       loginSection.hidden = false;
       dashboardSection.hidden = true;
       registerSection.hidden = true;
-      mainNav.hidden = true;
+      sidebarNav.hidden = true;
       setLoginMessage('Session expired. Please log in again.', 'error');
       return;
     }

@@ -49,8 +49,46 @@ function saveCart() {
 
 function openProductDetail(business) {
   const backdrop = document.getElementById('productDetailBackdrop');
-  const content = document.getElementById('productDetailContent');
-  if (!backdrop || !content) return;
+  if (!backdrop) return;
+
+  const titleEl = document.getElementById('productTitle');
+  const tagEl = document.getElementById('productTag');
+  const ratingEl = document.getElementById('productRating');
+  const locationEl = document.getElementById('productLocation');
+  const descEl = document.getElementById('productDescription');
+  const categoryEl = document.getElementById('productCategory');
+  const statusEl = document.getElementById('productStatus');
+  const listEl = document.getElementById('productsList');
+  const mainImg = document.getElementById('productMainImage');
+  const waBtn = document.getElementById('productDetailWa');
+  const ctaBtn = document.getElementById('productDetailCta');
+  const stickyCta = document.getElementById('stickyCta');
+  const stickyPrice = document.getElementById('stickyPrice');
+
+  if (titleEl) titleEl.textContent = business.name || '';
+  if (tagEl) tagEl.textContent = business.tag || 'Listing';
+  if (ratingEl) ratingEl.textContent = `★ ${business.rating || 'New'} (${business.reviews || '0'})`;
+  if (locationEl) locationEl.textContent = `📍 ${business.area || ''}, ${business.city || business.state || ''}`;
+  if (descEl) descEl.textContent = business.description || business.meta || 'No description provided.';
+  if (categoryEl) categoryEl.textContent = business.category || 'General';
+  if (statusEl) {
+    statusEl.textContent = business.isVerified ? 'Verified' : 'Active';
+    statusEl.className = `product-meta-value status-badge ${business.isVerified ? 'approved' : 'new'}`;
+  }
+
+  if (mainImg) {
+    mainImg.innerHTML = `<div style="font-size: 48px;">${business.icon || '✦'}</div>`;
+  }
+
+  const phone = String(business.whatsapp || '').replace(/\D/g, '').replace(/^0/, '91');
+  if (waBtn) {
+    if (phone) {
+      waBtn.href = `https://wa.me/${phone}?text=Hello%20${encodeURIComponent(business.name)},%20I%20found%20you%20on%20Zaroorat.`;
+      waBtn.style.display = 'inline-flex';
+    } else {
+      waBtn.style.display = 'none';
+    }
+  }
 
   const productsHtml = Array.isArray(business.products) && business.products.length > 0
     ? business.products.map(p => {
@@ -59,74 +97,42 @@ function openProductDetail(business) {
         return `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
             <div>
-              <div style="font-weight:600; font-size:15px;">${esc(pName)}</div>
+              <div style="font-weight:600; font-size:15px; color:#fff;">${esc(pName)}</div>
               ${pPrice > 0 ? `<div style="color:var(--cyan); font-weight:700; margin-top:4px;">₹${pPrice}</div>` : ''}
             </div>
-            <button type="button" class="tactile-add-btn add-to-cart-btn"
+            <button type="button" class="primary-btn add-to-cart-btn"
               data-biz-id="${esc(business.id)}"
               data-biz-name="${esc(business.name)}"
               data-prod-name="${esc(pName)}"
-              data-prod-price="${pPrice}">
+              data-prod-price="${pPrice}"
+              style="padding:6px 12px; font-size:12px;">
               + Add
             </button>
           </div>
         `;
       }).join('')
-    : '<p style="color:var(--text-muted);">No products listed yet.</p>';
+    : '<p style="color:var(--text-muted); padding:10px 0;">No products listed yet.</p>';
 
-  content.innerHTML = `
-    <div class="product-detail-layout">
-      <div class="product-hero">
-        <div class="hero-image-display" style="background:linear-gradient(135deg,#20265a,#11172b);">
-          ${esc(business.icon || '✦')}
-        </div>
-        <div class="luxury-gallery">
-          <div class="luxury-thumb active" style="background:#20265a;"></div>
-          <div class="luxury-thumb" style="background:#1c323a;"></div>
-          <div class="luxury-thumb" style="background:#3a1c38;"></div>
-        </div>
-      </div>
-
-      <div class="product-info">
-        <span class="glass-badge">${esc(business.tag || 'Listing')}</span>
-        <h2 class="product-title">${esc(business.name)}</h2>
-        <p class="product-meta">${esc(business.meta || business.category || '')}</p>
-
-        <div class="product-stats">
-          <span class="rating">★ ${esc(business.rating)} (${esc(business.reviews)})</span>
-          <span class="location">📍 ${esc(business.area || business.city || '')}</span>
-        </div>
-
-        <div class="product-products-list">
-          <h4 class="section-title">Menu / Products</h4>
-          <div class="products-scroll">${productsHtml}</div>
-        </div>
-      </div>
-
-      <div class="product-actions-bar">
-        <button type="button" class="primary-btn checkout-now-btn">
-          Checkout Items
-        </button>
-      </div>
-    </div>
-  `;
+  if (listEl) listEl.innerHTML = productsHtml;
 
   backdrop.hidden = false;
   document.body.classList.add('modal-open');
 
-  content.querySelectorAll('.add-to-cart-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      addToCart(btn.dataset.bizId, btn.dataset.bizName, btn.dataset.prodName, Number(btn.dataset.prodPrice || 0));
-      btn.classList.add('success');
-      const original = btn.textContent;
-      btn.textContent = 'Added ✓';
-      setTimeout(() => {
-        btn.classList.remove('success');
-        btn.textContent = original;
-      }, 900);
+  if (listEl) {
+    listEl.querySelectorAll('.add-to-cart-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        addToCart(btn.dataset.bizId, btn.dataset.bizName, btn.dataset.prodName, Number(btn.dataset.prodPrice || 0));
+        btn.classList.add('success');
+        const original = btn.textContent;
+        btn.textContent = 'Added ✓';
+        setTimeout(() => {
+          btn.classList.remove('success');
+          btn.textContent = original;
+        }, 900);
+      });
     });
-  });
+  }
 }
 
 function closeProductDetail() {
@@ -140,6 +146,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const backdrop = document.getElementById('productDetailBackdrop');
   if (closeBtn) closeBtn.addEventListener('click', closeProductDetail);
   if (backdrop) backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeProductDetail(); });
+
+  const closeBottom = document.getElementById('productDetailCloseBottom');
+  if (closeBottom) closeBottom.addEventListener('click', closeProductDetail);
+
+  const stickyCta = document.getElementById('stickyCta');
+  if (stickyCta) stickyCta.addEventListener('click', (e) => {
+    e.preventDefault();
+    const listEl = document.getElementById('productsList');
+    const firstBtn = listEl?.querySelector('.add-to-cart-btn');
+    if (firstBtn) firstBtn.click();
+    closeProductDetail();
+  });
 });
 
 function updateCartBadge() {
