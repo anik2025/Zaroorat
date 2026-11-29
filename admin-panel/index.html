@@ -12,93 +12,171 @@
   <script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
 </head>
 <body>
+  <!-- Topbar -->
   <header class="topbar">
-    <div class="brand">
-      <svg class="brand-logo" width="30" height="30" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <rect width="36" height="36" rx="12" fill="url(#z-grad-admin-top)"/>
-        <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <defs>
-          <linearGradient id="z-grad-admin-top" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#7657ff"/>
-            <stop offset="0.5" stop-color="#20b8ff"/>
-            <stop offset="1" stop-color="#00e5ff"/>
-          </linearGradient>
-        </defs>
-      </svg>
-      <span>ZARO<span>ORAT</span></span><small>ADMIN</small>
+    <div class="topbar-left">
+      <div class="brand">
+        <svg class="brand-logo" width="26" height="26" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="36" height="36" rx="12" fill="url(#z-grad-admin-top)"/>
+          <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="z-grad-admin-top" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#6d4ef2"/>
+              <stop offset="0.5" stop-color="#06b6d4"/>
+              <stop offset="1" stop-color="#00e5ff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span>ZARO<span>ORAT</span></span><small>ADMIN</small>
+      </div>
     </div>
-    <div class="topbar-actions">
-      <a href="../customer-site/index.html">← Customer Site</a>
-      <button class="logout" id="logoutBtn" type="button">Logout</button>
+    <div class="topbar-right">
+      <a href="../customer-site/index.html" class="btn-ghost btn-sm">← Customer Site</a>
+      <button class="btn-icon" id="userMenuBtn" aria-label="Account menu">⋮</button>
+      <button class="btn-danger btn-sm" id="logoutBtn" type="button">Logout</button>
     </div>
   </header>
+
   <main class="page" id="protectedPage" hidden>
+    <!-- Heading / Page Title -->
     <div class="heading">
-      <div>
+      <div class="heading-meta">
         <span class="eyebrow">ZAROORAT CONTROL CENTER</span>
-        <h1>Good morning, Admin.</h1>
-        <p>Manage business listings and platform activity here.</p>
+        <h1 id="admin-title">Platform Overview</h1>
+        <p id="admin-subtitle">Manage business listings and platform activity.</p>
       </div>
-      <button class="refresh" id="refreshBtn">↻ Refresh</button>
+      <div class="heading-actions">
+        <button class="btn-icon" id="refreshBtn" title="Refresh data">↻</button>
+      </div>
     </div>
-    <section class="stats">
-      <div><span>Pending Review</span><strong id="pendingCount">—</strong><small>Needs your attention</small></div>
-      <div><span>Approved Listings</span><strong id="approvedCount">—</strong><small>Live on platform</small></div>
-      <div><span>Total Submissions</span><strong id="totalCount">—</strong><small>All time</small></div>
-      <div><span>Featured</span><strong id="featuredCount">—</strong><small>Promoted listings</small></div>
-    </section>
+
+    <!-- Stats Row -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-header">
+          <div>
+            <span class="stat-label">Pending Review</span>
+          </div>
+          <div class="stat-icon">▲</div>
+        </div>
+        <span class="stat-value" id="pendingCount">—</span>
+        <span class="stat-subtitle">Needs your attention</span>
+      </div>
+      <div class="stat-card">
+        <div class="stat-header">
+          <div>
+            <span class="stat-label">Approved Listings</span>
+            <span class="stat-trend up" id="pendingTrend" style="display:none;">↑ 0%</span>
+          </div>
+          <div class="stat-icon">✓</div>
+        </div>
+        <span class="stat-value" id="approvedCount">—</span>
+        <span class="stat-subtitle">Live on platform</span>
+      </div>
+      <div class="stat-card">
+        <div class="stat-header">
+          <div>
+            <span class="stat-label">Total Submissions</span>
+            <span class="stat-trend neutral" id="totalTrend" style="display:none;">— 0%</span>
+          </div>
+          <div class="stat-icon">#</div>
+        </div>
+        <span class="stat-value" id="totalCount">—</span>
+        <span class="stat-subtitle">All time</span>
+      </div>
+      <div class="stat-card">
+        <div class="stat-header">
+          <div>
+            <span class="stat-label">Featured</span>
+            <span class="stat-trend up" id="featuredTrend" style="display:none;">↑ 0%</span>
+          </div>
+          <div class="stat-icon">★</div>
+        </div>
+        <span class="stat-value" id="featuredCount">—</span>
+        <span class="stat-subtitle">Promoted listings</span>
+      </div>
+    </div>
+
+    <!-- Business Submissions Panel -->
     <section class="panel">
       <div class="panel-head">
-        <div>
+        <div class="panel-meta">
           <h2>Business Submissions</h2>
           <p>Review and approve or reject business listings.</p>
         </div>
-        <div class="tabs">
-          <button class="tab active" data-status="all">All</button>
-          <button class="tab" data-status="pending">Pending</button>
-          <button class="tab" data-status="approved">Approved</button>
-          <button class="tab" data-status="rejected">Rejected</button>
+        <div class="panel-actions">
+          <div class="tabs">
+            <button class="tab active" data-status="all">All</button>
+            <button class="tab" data-status="pending">Pending</button>
+            <button class="tab" data-status="approved">Approved</button>
+            <button class="tab" data-status="rejected">Rejected</button>
+          </div>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Business</th><th>Owner / Contact</th><th>Area</th><th>Status</th><th>Actions</th></tr>
-          </thead>
-          <tbody id="businessRows">
-            <tr><td colspan="5" class="loading">Loading submissions...</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="empty" id="empty" hidden>
-        <div>◌</div>
-        <h3>No submissions found</h3>
-        <p>There are no businesses matching this filter.</p>
+      <div class="panel-body">
+        <div class="table-wrap">
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th class="monospace">Business ID</th>
+                  <th>Business</th>
+                  <th class="monospace">Owner / Contact</th>
+                  <th>Area</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="businessRows">
+                <tr><td colspan="6" class="loading">Loading submissions...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="empty-state" id="empty" hidden>
+          <div class="empty-icon">◌</div>
+          <h3>No submissions found</h3>
+          <p>There are no businesses matching this filter.</p>
+        </div>
       </div>
     </section>
-    <section class="panel enquiries-panel">
+
+    <!-- Customer Enquiries Panel -->
+    <section class="panel">
       <div class="panel-head">
-        <div>
+        <div class="panel-meta">
           <h2>Customer Enquiries</h2>
           <p>Track incoming customer leads and enquiries.</p>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Customer</th><th>Business</th><th>Message</th><th>Status</th><th>Action</th></tr>
-          </thead>
-          <tbody id="enquiryRows">
-            <tr><td colspan="5" class="loading">Loading enquiries...</td></tr>
-          </tbody>
-        </table>
+      <div class="panel-body">
+        <div class="table-wrap">
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th class="monospace">Enquiry ID</th>
+                  <th>Customer</th>
+                  <th>Business</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="enquiryRows">
+                <tr><td colspan="6" class="loading">Loading enquiries...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
+
     <div class="notice">
       🔒 <span><b>Development Mode:</b> Admin authentication and role protection are active. For production deployment, enable persistent session storage and rate limiting.</span>
     </div>
   </main>
-  <!-- Optional GSAP/Lenis globals may be provided by a trusted local build; CSS motion remains the safe fallback. -->
+
   <script src="../frontend-motion.js" defer></script>
   <script src="script.js"></script>
 </body>

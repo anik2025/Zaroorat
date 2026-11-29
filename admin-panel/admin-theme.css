@@ -1,13 +1,107 @@
 /* ==========================================================================
    ZAROORAT Admin Panel — Dark Data Console Theme
+   Dense, data-dense, moderation-focused console — totally separate from
+   Customer Site (dark glassmorphism) & Business Panel (light SaaS).
    ========================================================================== */
 
 :root {
-  --admin-bg-app: #040710;
-  --admin-bg-panel: #0a0e1a;
-  --admin-border: rgba(255, 255, 255, 0.08);
-  --admin-primary: #7657ff;
-  --admin-text-main: #f8fafc;
-  --admin-text-muted: #94a3b8;
-  --admin-accent: #20b8ff;
+  /* ── Canvas & Surfaces ── */
+  --admin-bg-app: #050a14;            /* Deep navy-black app canvas */
+  --admin-bg-panel: #0a1226;          /* Card / sheet surface */
+  --admin-bg-elevated: #0e1833;       /* Slightly elevated (table wraps) */
+  --admin-bg-input: #0b152d;          /* Input background */
+  --admin-bg-hover: rgba(255,255,255,0.03);
+  --admin-bg-active: rgba(255,255,255,0.06);
+
+  /* ── Borders ── */
+  --admin-border: rgba(255,255,255,0.06);
+  --admin-border-hover: rgba(255,255,255,0.12);
+  --admin-border-focus: #6d4ef2;
+
+  /* ── Typography Colors ── */
+  --admin-text-main: #e2e8f0;         /* Primary text */
+  --admin-text-secondary: #94a3b8;    /* Secondary text */
+  --admin-text-muted: #64748b;        /* Muted / helper text */
+  --admin-text-inverse: #050a14;      /* Text on primary / bright backgrounds */
+  --admin-text-monospace: #a5b4fc;    /* Data values / codes */
+
+  /* ── Brand / Accent ── */
+  --admin-primary: #6d4ef2;           /* Indigo-500 (console primary) */
+  --admin-primary-hover: #5b21b6;     /* Indigo-700 */
+  --admin-primary-light: rgba(109,78,242,0.15);
+
+  --admin-accent: #06b6d4;            /* Cyan-500 (secondary accent) */
+  --admin-accent-light: rgba(6,182,212,0.15);
+
+  /* ── Semantic ── */
+  --admin-success: #10b981;           /* Emerald-500 */
+  --admin-success-bg: rgba(16,185,129,0.12);
+  --admin-success-border: rgba(16,185,129,0.35);
+
+  --admin-warning: #f59e0b;           /* Amber-500 */
+  --admin-warning-bg: rgba(245,158,11,0.12);
+  --admin-warning-border: rgba(245,158,11,0.35);
+
+  --admin-danger: #ef4444;            /* Red-500 */
+  --admin-danger-bg: rgba(239,68,68,0.12);
+  --admin-danger-border: rgba(239,68,68,0.35);
+
+  --admin-info: #6366f1;              /* Indigo-500 */
+  --admin-info-bg: rgba(99,102,241,0.12);
+
+  /* ── Spacing (4pt grid for density) ── */
+  --admin-space-0: 0;
+  --admin-space-1: 4px;
+  --admin-space-2: 8px;
+  --admin-space-3: 12px;
+  --admin-space-4: 16px;
+  --admin-space-5: 20px;
+  --admin-space-6: 24px;
+  --admin-space-8: 32px;
+  --admin-space-10: 40px;
+  --admin-space-12: 48px;
+
+  /* ── Border Radius (tighter for console density) ── */
+  --admin-radius-sm: 4px;
+  --admin-radius-md: 6px;
+  --admin-radius-lg: 8px;
+  --admin-radius-xl: 10px;
+  --admin-radius-full: 9999px;
+
+  /* ── Shadows ── */
+  --admin-shadow-sm: 0 1px 2px 0 rgba(0,0,0,0.3);
+  --admin-shadow-md: 0 4px 6px -1px rgba(0,0,0,0.4), 0 2px 4px -1px rgba(0,0,0,0.2);
+  --admin-shadow-panel: 0 1px 0 rgba(255,255,255,0.03), inset 0 1px 0 rgba(255,255,255,0.02);
+
+  /* ── Typography ── */
+  --admin-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --admin-font-mono: 'ui-monospace', 'SF Mono', Menlo, Monaco, monospace;
+  --admin-font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  --admin-text-xs: 0.6875rem;   /* 11px */
+  --admin-text-sm: 0.75rem;     /* 12px */
+  --admin-text-base: 0.875rem;  /* 14px */
+  --admin-text-lg: 1rem;        /* 16px */
+  --admin-text-xl: 1.125rem;    /* 18px */
+  --admin-text-2xl: 1.25rem;    /* 20px */
+  --admin-text-3xl: 1.5rem;     /* 24px */
+
+  --admin-font-weight-normal: 400;
+  --admin-font-weight-medium: 500;
+  --admin-font-weight-semibold: 600;
+  --admin-font-weight-bold: 700;
+  --admin-font-weight-extrabold: 800;
+
+  --admin-line-height-tight: 1.25;
+  --admin-line-height-normal: 1.5;
+
+  /* ── Motion ── */
+  --admin-duration-fast: 120ms;
+  --admin-duration-base: 200ms;
+  --admin-ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ── Layout ── */
+  --admin-topbar-height: 56px;
+  --admin-sidebar-width: 220px;
+  --admin-container-max: 1400px;
 }

@@ -327,9 +327,6 @@ async function loadLocations() {
 const locationSearchInput = document.getElementById('locationSearchInput');
 const locationSuggestionsPanel = document.getElementById('locationSuggestionsPanel');
 const locationSuggestionsOptions = document.getElementById('locationSuggestionsOptions');
-const stateSelect = document.getElementById('stateSelect');
-const citySelect = document.getElementById('citySelect');
-const areaSelect = document.getElementById('areaSelect');
 
 let locationSuggestions = [];
 let locationHighlightIndex = -1;
@@ -417,7 +414,7 @@ function updateLocationHighlight(optionElements) {
     if (idx === locationHighlightIndex) { el.classList.add('highlighted'); el.scrollIntoView({ block: 'nearest' }); }
     else el.classList.remove('highlighted');
   });
-});
+}
 
 categoryGrid.innerHTML = categories.map((category, index) => `<div class="category-card ${index === 0 ? 'active' : ''}" data-category="${esc(category[1])}" role="button" tabindex="0"><div class="cat-icon">${category[0]}</div><b>${esc(category[1])}</b><small>${esc(category[2])}</small></div>`).join('');
 function init3DTilt() {
