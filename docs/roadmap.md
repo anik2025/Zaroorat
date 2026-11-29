@@ -42,4 +42,4 @@ Milestone 1.5 must not change API routes, methods, payloads, response fields, au
 - [x] Payments, subscriptions, invoices, and commissions
 - [x] Maps/geocoding and distance-aware discovery
 - [x] Production deployment, monitoring, load testing, and CI/CD
-- [ ] Native mobile applications
+- [x] Native mobile applications
