@@ -7,7 +7,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, Text, View, FlatList, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { apiClient } from '../api/client';
 
-export default function DiscoveryScreen({ navigation }) {
+export default function DiscoveryScreen({ onSelectBusiness }) {
   const [businesses, setBusinesses] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -36,7 +36,7 @@ export default function DiscoveryScreen({ navigation }) {
       <Text style={styles.bizArea}>{item.area}, {item.city}</Text>
       <TouchableOpacity
         style={styles.detailsButton}
-        onPress={() => Alert.alert('Detail', `Navigating to ${item.name}`)}
+        onPress={() => onSelectBusiness && onSelectBusiness(item)}
       >
         <Text style={styles.detailsButtonText}>View Details</Text>
       </TouchableOpacity>

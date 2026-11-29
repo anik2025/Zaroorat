@@ -2,10 +2,49 @@ import React, { useState } from 'react';
 import { StyleSheet, View, SafeAreaView, StatusBar, TouchableOpacity, Text } from 'react-native';
 import AuthScreen from './src/screens/AuthScreen';
 import DiscoveryScreen from './src/screens/DiscoveryScreen';
+import BusinessDetailScreen from './src/screens/BusinessDetailScreen';
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState('discovery'); // 'discovery' or 'auth'
+  const [currentScreen, setCurrentScreen] = useState('discovery'); // 'discovery', 'auth', or 'detail'
+  const [selectedBusiness, setSelectedBusiness] = useState(null);
   const [session, setSession] = useState(null);
+
+  const handleSelectBusiness = (business) => {
+    setSelectedBusiness(business);
+    setCurrentScreen('detail');
+  };
+
+  const renderContent = () => {
+    switch (currentScreen) {
+      case 'discovery':
+        return <DiscoveryScreen onSelectBusiness={handleSelectBusiness} />;
+      case 'detail':
+        return (
+          <BusinessDetailScreen
+            business={selectedBusiness}
+            onBack={() => {
+              setSelectedBusiness(null);
+              setCurrentScreen('discovery');
+            }}
+            onOrderSuccess={(order) => {
+              // Redirect to discovery or handle as needed
+              setSelectedBusiness(null);
+              setCurrentScreen('discovery');
+            }}
+          />
+        );
+      case 'auth':
+      default:
+        return (
+          <AuthScreen
+            onLoginSuccess={(authData) => {
+              setSession(authData);
+              setCurrentScreen('discovery');
+            }}
+          />
+        );
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -14,25 +53,22 @@ export default function App() {
         <Text style={styles.headerTitle}>KotaMitra</Text>
         <TouchableOpacity
           style={styles.headerButton}
-          onPress={() => setCurrentScreen(currentScreen === 'discovery' ? 'auth' : 'discovery')}
+          onPress={() => {
+            if (currentScreen === 'auth') {
+              setCurrentScreen('discovery');
+            } else {
+              setCurrentScreen(currentScreen === 'discovery' ? 'auth' : 'discovery');
+            }
+          }}
         >
           <Text style={styles.headerButtonText}>
-            {session ? 'Account' : (currentScreen === 'discovery' ? 'Login' : 'Back')}
+            {session ? 'Account' : (currentScreen === 'auth' ? 'Back' : 'Login')}
           </Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
-        {currentScreen === 'discovery' ? (
-          <DiscoveryScreen />
-        ) : (
-          <AuthScreen
-            onLoginSuccess={(authData) => {
-              setSession(authData);
-              setCurrentScreen('discovery');
-            }}
-          />
-        )}
+        {renderContent()}
       </View>
     </SafeAreaView>
   );

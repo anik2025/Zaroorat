@@ -1,51 +1,59 @@
 /**
- * KotaMitra Auth Screen (OTP Login)
+ * KotaMitra Authentication Screen (OTP Login)
+ * Allows phone number entry, OTP challenge request, and verification.
  */
 
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { apiClient } from '../api/client';
 
 export default function AuthScreen({ onLoginSuccess }) {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState('phone'); // 'phone' or 'otp'
+  const [step, setStep] = useState('request'); // 'request' or 'verify'
   const [loading, setLoading] = useState(false);
-  const [devOtp, setDevOtp] = useState('');
 
   const handleRequestOtp = async () => {
-    if (!phone || phone.length !== 10) {
-      Alert.alert('Error', 'Please enter a valid 10-digit mobile number.');
+    if (!phone || phone.length < 10) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit phone number.');
       return;
     }
+
     setLoading(true);
     try {
-      const data = await apiClient.requestOtp(phone);
-      Alert.alert('Success', data.message || 'OTP sent successfully.');
-      if (data.developmentOtp) {
-        setDevOtp(data.developmentOtp);
-        setOtp(data.developmentOtp);
+      const res = await apiClient.requestOtp(phone);
+      if (res.ok) {
+        setStep('verify');
+        Alert.alert('OTP Sent', 'Please check your console/SMS for the OTP code (Default test OTP is 123456).');
+      } else {
+        Alert.alert('Error', 'Failed to send OTP.');
       }
-      setStep('otp');
     } catch (err) {
-      Alert.alert('Error', err.message);
+      Alert.alert('Error', err.message || 'Network error');
     } finally {
       setLoading(false);
     }
   };
 
   const handleVerifyOtp = async () => {
-    if (!otp || otp.length !== 6) {
-      Alert.alert('Error', 'Please enter the 6-digit OTP.');
+    if (!otp || otp.length < 4) {
+      Alert.alert('Invalid OTP', 'Please enter the verification code.');
       return;
     }
+
     setLoading(true);
     try {
-      const data = await apiClient.verifyOtp(phone, otp);
-      Alert.alert('Success', 'Logged in successfully!');
-      if (onLoginSuccess) onLoginSuccess(data);
+      const res = await apiClient.verifyOtp(phone, otp);
+      if (res.accessToken) {
+        Alert.alert('Success', 'Logged in successfully!');
+        if (onLoginSuccess) {
+          onLoginSuccess(res);
+        }
+      } else {
+        Alert.alert('Verification Failed', 'Invalid OTP or expired session.');
+      }
     } catch (err) {
-      Alert.alert('Error', err.message);
+      Alert.alert('Error', err.message || 'Verification failed');
     } finally {
       setLoading(false);
     }
@@ -53,44 +61,65 @@ export default function AuthScreen({ onLoginSuccess }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>KotaMitra Login</Text>
-      <Text style={styles.subtitle}>Local Business Discovery & Enquiries</Text>
+      <View style={styles.card}>
+        <Text style={styles.title}>Customer Login</Text>
+        <Text style={styles.subtitle}>Enter your phone number to continue with OTP verification.</Text>
 
-      {step === 'phone' ? (
-        <View style={styles.formGroup}>
-          <Text style={styles.label}>Mobile Number</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter 10-digit number"
-            keyboardType="phone-pad"
-            maxLength={10}
-            value={phone}
-            onChangeText={setPhone}
-          />
-          <TouchableOpacity style={styles.button} onPress={handleRequestOtp} disabled={loading}>
-            <Text style={styles.buttonText}>{loading ? 'Sending...' : 'Send OTP'}</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <View style={styles.formGroup}>
-          <Text style={styles.label}>Verification Code (OTP)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Enter 6-digit OTP"
-            keyboardType="number-pad"
-            maxLength={6}
-            value={otp}
-            onChangeText={setOtp}
-          />
-          {devOtp ? <Text style={styles.devHint}>Dev OTP: {devOtp}</Text> : null}
-          <TouchableOpacity style={styles.button} onPress={handleVerifyOtp} disabled={loading}>
-            <Text style={styles.buttonText}>{loading ? 'Verifying...' : 'Verify OTP'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.linkButton} onPress={() => setStep('phone')}>
-            <Text style={styles.linkText}>Change Mobile Number</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+        {step === 'request' ? (
+          <>
+            <Text style={styles.label}>Phone Number</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 9400000001"
+              keyboardType="phone-pad"
+              maxLength={10}
+              value={phone}
+              onChangeText={setPhone}
+            />
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleRequestOtp}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={styles.buttonText}>Send OTP</Text>
+              )}
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <Text style={styles.label}>Enter 6-digit OTP</Text>
+            <Text style={styles.hint}>Sent to +91 {phone}</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="123456"
+              keyboardType="number-pad"
+              maxLength={6}
+              value={otp}
+              onChangeText={setOtp}
+            />
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleVerifyOtp}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={styles.buttonText}>Verify & Login</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.textButton}
+              onPress={() => setStep('request')}
+            >
+              <Text style={styles.textButtonText}>Change Phone Number</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
     </View>
   );
 }
@@ -98,37 +127,41 @@ export default function AuthScreen({ onLoginSuccess }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#f8fafc',
     justifyContent: 'center',
+    padding: 20
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
     padding: 24,
-    backgroundColor: '#f8fafc'
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3
   },
   title: {
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: 'bold',
     color: '#0f172a',
-    textAlign: 'center',
     marginBottom: 8
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#64748b',
-    textAlign: 'center',
-    marginBottom: 32
-  },
-  formGroup: {
-    backgroundColor: '#ffffff',
-    padding: 20,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2
+    marginBottom: 24
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
     color: '#334155',
-    marginBottom: 8
+    marginBottom: 6
+  },
+  hint: {
+    fontSize: 13,
+    color: '#2563eb',
+    marginBottom: 10
   },
   input: {
     borderWidth: 1,
@@ -136,33 +169,29 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
+    color: '#0f172a',
     marginBottom: 16,
-    backgroundColor: '#fff'
+    backgroundColor: '#f8fafc'
   },
   button: {
     backgroundColor: '#2563eb',
-    padding: 14,
     borderRadius: 8,
-    alignItems: 'center'
+    padding: 14,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
   buttonText: {
     color: '#ffffff',
     fontSize: 16,
-    fontWeight: '600'
+    fontWeight: 'bold'
   },
-  devHint: {
-    fontSize: 12,
-    color: '#2563eb',
-    marginBottom: 12,
-    textAlign: 'center'
-  },
-  linkButton: {
+  textButton: {
     marginTop: 16,
     alignItems: 'center'
   },
-  linkText: {
+  textButtonText: {
     color: '#2563eb',
     fontSize: 14,
-    fontWeight: '500'
+    fontWeight: '600'
   }
 });
