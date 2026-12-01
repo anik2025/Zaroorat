@@ -16,6 +16,7 @@
   <!-- Topbar -->
   <header class="topbar">
     <div class="topbar-left">
+      <button class="btn-icon" id="sidebarToggle" aria-label="Toggle sidebar" style="display:none;margin-right:8px;">☰</button>
       <a class="brand" href="#dashboard" aria-label="ZAROORAT Business home">
         <svg class="brand-logo" width="26" height="26" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect width="36" height="36" rx="12" fill="url(#z-grad-bp)"/>
@@ -56,9 +57,10 @@
           </button>
         </nav>
         <div class="sidebar-divider"></div>
-        <div class="sidebar-footer">
-          <button class="btn-danger btn-sm" id="logoutBtn" style="width:100%">Logout</button>
-        </div>
+          <div class="sidebar-footer">
+            <button class="btn-primary btn-sm" id="logoutBtnTop" style="width:100%; margin-bottom: 8px;">Logout</button>
+            <button class="btn-danger btn-sm" id="logoutBtn" style="width:100%">Logout</button>
+          </div>
       </div>
     </aside>
 

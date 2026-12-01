@@ -905,7 +905,7 @@ function openEditBusinessModal(businessId) {
 
 // Dashboard Event Delegation
 dashboardContent.addEventListener('click', (e) => {
-  if (e.target.id === 'addAnotherBizBtn') {
+  if (e.target.id === 'addAnotherBizBtn' || e.target.id === 'addFirstBizBtn') {
     navRegister.click();
   } else if (e.target.classList.contains('edit-biz-btn')) {
     openEditBusinessModal(e.target.dataset.id);
