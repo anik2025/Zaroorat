@@ -345,6 +345,13 @@ document.addEventListener('DOMContentLoaded', () => {
     dashboardSection.hidden = false;
     registerSection.hidden = true;
     catalogSection.hidden = true;
+    if (localStorage.getItem('zaroorat_owner_role') !== 'owner') {
+      ownerBusinesses = [];
+      ownerEnquiries = [];
+      ownerOrders = [];
+      renderDashboard();
+      return;
+    }
     loadDashboardData();
   });
 
@@ -424,6 +431,26 @@ loginForm.addEventListener('submit', async (e) => {
       currentUserPhone = phone;
       localStorage.setItem('zaroorat_owner_token', currentSessionToken);
       localStorage.setItem('zaroorat_owner_phone', currentUserPhone);
+      localStorage.setItem('zaroorat_owner_role', data.role || 'customer');
+
+      // If the session is a customer (no claimed business yet), show an empty
+      // dashboard with a registration prompt instead of calling owner-only APIs
+      // that would return 401 and bounce the user back to login.
+      if (data.role !== 'owner') {
+        loginForm.reset();
+        otpField.hidden = true;
+        loginSection.hidden = true;
+        sidebarNav.hidden = false;
+        navDashboard.classList.add('active');
+        navRegister.classList.remove('active');
+        navCatalog.classList.remove('active');
+        dashboardSection.hidden = false;
+        ownerBusinesses = [];
+        ownerEnquiries = [];
+        ownerOrders = [];
+        renderDashboard();
+        return;
+      }
 
       const pendingClaimId = localStorage.getItem('zaroorat_pending_claim_business_id');
       if (pendingClaimId) {
@@ -493,6 +520,23 @@ async function checkAuthAndRender() {
     dashboardSection.hidden = true;
     registerSection.hidden = true;
     sidebarNav.hidden = true;
+    return;
+  }
+
+  const storedRole = localStorage.getItem('zaroorat_owner_role');
+
+  // If the stored session is not an owner, show empty dashboard without calling owner-only APIs
+  if (storedRole !== 'owner') {
+    loginSection.hidden = true;
+    sidebarNav.hidden = false;
+    navDashboard.classList.add('active');
+    navRegister.classList.remove('active');
+    navCatalog.classList.remove('active');
+    dashboardSection.hidden = false;
+    ownerBusinesses = [];
+    ownerEnquiries = [];
+    ownerOrders = [];
+    renderDashboard();
     return;
   }
 
