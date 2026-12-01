@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orders & Cart — ZAROORAT</title>
+  <meta name="description" content="Your cart, checkout and order history on ZAROORAT." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .page-hero {
+      background: radial-gradient(circle at 60% 0%, rgba(118,87,255,0.28), transparent 50%),
+                  linear-gradient(135deg, var(--bg-primary), #171d35 60%, #090d1a);
+      padding: 130px 0 50px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .breadcrumb { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-muted); margin-bottom:18px; }
+    .breadcrumb a { color:var(--blue); font-weight:600; }
+    .breadcrumb span { opacity:.4; }
+    .page-title { font:800 clamp(28px,4vw,44px)/1.1 'Plus Jakarta Sans'; letter-spacing:-1.5px; margin:0 0 8px; color:#fff; }
+    .page-subtitle { color:var(--text-muted); font-size:14px; margin:0; }
+
+    /* Tab bar */
+    .tab-bar {
+      display: flex; gap: 4px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; padding: 4px;
+      margin: 36px 0 32px; width: fit-content;
+    }
+    .tab-btn {
+      padding: 9px 22px; border-radius: 10px; border: 0;
+      font: 700 13px 'Inter', sans-serif; cursor: pointer;
+      color: var(--text-muted); background: transparent;
+      transition: all 0.2s;
+    }
+    .tab-btn.active { background: linear-gradient(135deg, var(--violet), var(--blue)); color: #fff; box-shadow: 0 6px 18px rgba(118,87,255,0.4); }
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Cart */
+    .cart-empty { text-align:center; padding:60px 20px; }
+    .cart-empty .icon { font-size:52px; margin-bottom:16px; }
+    .cart-empty h3 { font:700 20px 'Plus Jakarta Sans'; color:#fff; margin:0 0 8px; }
+    .cart-empty p { color:var(--text-muted); font-size:14px; margin:0 0 24px; }
+
+    .cart-layout { display:grid; grid-template-columns:1fr 340px; gap:32px; align-items:flex-start; }
+
+    .cart-group {
+      background: rgba(17,23,43,0.7);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px; overflow: hidden;
+      backdrop-filter: blur(16px); margin-bottom: 20px;
+    }
+    .cart-group-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.07);
+      font: 700 14px 'Plus Jakarta Sans'; color: var(--blue);
+    }
+    .cart-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 20px; border-bottom: 1px solid rgba(255,255,255,0.05);
+      gap: 12px;
+    }
+    .cart-item:last-child { border-bottom: 0; }
+    .cart-item-name { font-weight: 600; color: #fff; font-size: 14px; flex: 1; }
+    .cart-item-price { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+    .qty-controls { display:flex; align-items:center; gap:8px; }
+    .qty-btn {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.05); color: #fff;
+      font-weight: 700; font-size: 14px; cursor: pointer;
+      display: grid; place-items: center; transition: all 0.15s;
+    }
+    .qty-btn:hover { background: rgba(118,87,255,0.3); border-color: var(--violet); }
+    .qty-num { font-weight: 700; font-size: 15px; color: #fff; min-width: 20px; text-align: center; }
+    .remove-btn { background:none; border:none; color:var(--coral); cursor:pointer; font-size:16px; padding:0 4px; }
+    .item-subtotal { font-weight: 700; color: var(--cyan); font-size: 14px; min-width: 55px; text-align: right; }
+
+    /* Order summary sidebar */
+    .summary-card {
+      background: rgba(17,23,43,0.7);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px; padding: 24px;
+      backdrop-filter: blur(16px);
+      position: sticky; top: 90px;
+    }
+    .summary-label { font:700 11px 'Inter', sans-serif; letter-spacing:1.4px; text-transform:uppercase; color:var(--blue); margin-bottom:16px; }
+    .summary-row { display:flex; justify-content:space-between; font-size:13px; color:var(--text-muted); margin-bottom:10px; }
+    .summary-total { display:flex; justify-content:space-between; font-size:16px; font-weight:700; color:#fff; border-top:1px solid rgba(255,255,255,0.08); padding-top:14px; margin-top:4px; }
+    .summary-total span:last-child { color:var(--cyan); }
+
+    /* Checkout form */
+    .checkout-card {
+      background: rgba(17,23,43,0.7);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px; padding: 28px;
+      backdrop-filter: blur(16px); margin-bottom: 20px;
+    }
+    .form-label { display:block; font:700 11px 'Inter',sans-serif; letter-spacing:.5px; text-transform:uppercase; color:#c8cee2; margin-bottom:14px; }
+    .form-label span { display:block; margin-top:6px; }
+    .form-input {
+      width: 100%; padding: 12px 16px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.05); color: #fff;
+      font: 500 14px 'Inter', sans-serif; outline: 0;
+      box-sizing: border-box; transition: border-color 0.2s;
+    }
+    .form-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(32,184,255,0.15); }
+    .form-status { margin-top:14px; font-size:13px; min-height:16px; padding:10px 14px; border-radius:10px; display:none; }
+    .form-status.show { display:block; }
+    .form-status.success { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.3); color:#10b981; }
+    .form-status.error   { background:rgba(255,107,138,0.12); border:1px solid rgba(255,107,138,0.3); color:var(--coral); }
+
+    /* Order history */
+    .order-card {
+      background: rgba(17,23,43,0.7);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px; padding: 20px 24px;
+      backdrop-filter: blur(16px); margin-bottom: 16px;
+    }
+    .order-card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px; }
+    .order-id { font-size:12px; color:var(--text-muted); font-family:'Inter',monospace; }
+    .order-date { font-size:12px; color:var(--text-muted); }
+    .status-pill {
+      padding: 4px 12px; border-radius: 20px;
+      font: 700 11px 'Inter', sans-serif; text-transform: uppercase; letter-spacing: .5px;
+    }
+    .status-pending   { background:rgba(32,184,255,0.12); border:1px solid rgba(32,184,255,0.3); color:var(--blue); }
+    .status-confirmed { background:rgba(0,229,255,0.12); border:1px solid rgba(0,229,255,0.3); color:var(--cyan); }
+    .status-completed { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.3); color:#10b981; }
+    .status-cancelled { background:rgba(255,107,138,0.12); border:1px solid rgba(255,107,138,0.3); color:var(--coral); }
+    .order-items { font-size:13px; color:#c8cee2; line-height:1.7; margin-bottom:12px; }
+    .order-footer { display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.06); padding-top:12px; }
+    .order-total-label { font-size:12px; color:var(--text-muted); }
+    .order-total-val { font:700 16px 'Plus Jakarta Sans'; color:var(--cyan); }
+    .order-address { font-size:12px; color:var(--text-muted); font-style:italic; }
+
+    .login-prompt { text-align:center; padding:60px 20px; }
+    .login-prompt .icon { font-size:48px; margin-bottom:16px; }
+    .login-prompt h3 { font:700 20px 'Plus Jakarta Sans'; color:#fff; margin:0 0 8px; }
+    .login-prompt p { color:var(--text-muted); font-size:14px; margin:0 0 24px; }
+
+    .skeleton-line { height:14px; border-radius:6px; background:rgba(255,255,255,0.07); margin-bottom:10px; animation:shimmer 1.5s infinite; }
+    .skeleton-line.w80 { width:80%; } .skeleton-line.w60 { width:60%; }
+    @keyframes shimmer { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    @media (max-width: 860px) {
+      .cart-layout { grid-template-columns: 1fr; }
+      .summary-card { position:static; }
+    }
+    @media (max-width: 600px) {
+      .desktop-nav { display:none !important; }
+      .menu-btn { display:block !important; }
+      .tab-btn { padding:8px 14px; font-size:12px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html" aria-label="ZAROORAT home">
+        <svg class="brand-logo" width="34" height="34" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="12" fill="url(#z-g1)"/>
+          <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs><linearGradient id="z-g1" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#7657ff"/><stop offset="0.5" stop-color="#20b8ff"/><stop offset="1" stop-color="#00e5ff"/></linearGradient></defs>
+        </svg>
+        <span>ZARO<span>ORAT</span></span>
+      </a>
+      <nav class="desktop-nav"><a href="index.html">Home</a><a href="index.html#categories">Categories</a><a href="../business-panel/index.html">List Your Business</a></nav>
+      <button class="ghost-btn js-cart-badge js-cart-trigger" type="button" style="margin-right:10px;">Cart (0)</button>
+      <button class="ghost-btn js-login-btn" type="button">Login</button>
+      <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+    </div>
+    <div class="mobile-menu" id="mobileMenu" style="display:none;padding:16px 20px;gap:12px;background:rgba(11,16,33,0.98);border-top:1px solid rgba(255,255,255,0.08);">
+      <a href="index.html" style="color:#c8cee2;font-weight:600;font-size:14px;">Home</a>
+      <a href="index.html#categories" style="color:#c8cee2;font-weight:600;font-size:14px;">Categories</a>
+      <a href="#" class="js-login-btn" style="color:#c8cee2;font-weight:600;font-size:14px;">Login</a>
+    </div>
+  </header>
+
+  <!-- PAGE HERO -->
+  <section class="page-hero">
+    <div class="container">
+      <div class="breadcrumb">
+        <a href="index.html">Home</a><span>›</span><span>Cart & Orders</span>
+      </div>
+      <h1 class="page-title">Cart & Orders</h1>
+      <p class="page-subtitle">Review your cart, checkout, and track your order history.</p>
+
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="cart">🛒 Cart</button>
+        <button class="tab-btn" data-tab="checkout">📦 Checkout</button>
+        <button class="tab-btn" data-tab="history">📋 Order History</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN CONTENT -->
+  <div style="padding:40px 0 80px;">
+    <div class="container">
+
+      <!-- CART VIEW -->
+      <div class="view active" id="view-cart">
+        <div id="cartEmpty" class="cart-empty" style="display:none;">
+          <div class="icon">🛒</div>
+          <h3>Your cart is empty</h3>
+          <p>Add products from a business listing to get started.</p>
+          <a href="index.html#categories" class="primary-btn">Browse categories →</a>
+        </div>
+        <div id="cartFull" style="display:none;">
+          <div class="cart-layout">
+            <div id="cartGroups"></div>
+            <div class="summary-card">
+              <div class="summary-label">Order Summary</div>
+              <div id="summaryRows"></div>
+              <div class="summary-total"><span>Grand Total</span><span id="grandTotal">₹0</span></div>
+              <button class="primary-btn" id="goCheckoutBtn" style="width:100%;justify-content:center;margin-top:20px;">Proceed to Checkout →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHECKOUT VIEW -->
+      <div class="view" id="view-checkout">
+        <div id="checkoutLoginPrompt" class="login-prompt" style="display:none;">
+          <div class="icon">🔒</div>
+          <h3>Login required</h3>
+          <p>You need to be logged in to place an order.</p>
+          <button class="primary-btn js-login-btn" style="margin:0 auto;display:inline-flex;">Login with OTP →</button>
+        </div>
+        <div id="checkoutCartEmpty" class="cart-empty" style="display:none;">
+          <div class="icon">🛒</div>
+          <h3>Cart is empty</h3>
+          <p>Add items to your cart before checking out.</p>
+          <button class="tab-btn active" onclick="switchTab('cart')" style="margin:0 auto;display:inline-block;">← Back to cart</button>
+        </div>
+        <div id="checkoutForm" style="display:none;">
+          <div class="cart-layout">
+            <div>
+              <div class="checkout-card">
+                <div class="summary-label">Delivery Details</div>
+                <label class="form-label">Your Name *<span>
+                  <input type="text" id="coName" class="form-input" placeholder="Enter your full name" required />
+                </span></label>
+                <label class="form-label" style="margin-top:14px;">Delivery Address *<span>
+                  <textarea id="coAddress" class="form-input" rows="3" placeholder="House / flat no., street, area, landmark" required style="resize:vertical;"></textarea>
+                </span></label>
+              </div>
+              <div id="checkoutOrderMsg" class="form-status"></div>
+              <button class="primary-btn" id="placeOrderBtn" style="width:100%;justify-content:center;padding:15px;">Place Order →</button>
+            </div>
+            <div class="summary-card">
+              <div class="summary-label">Order Summary</div>
+              <div id="checkoutSummaryRows"></div>
+              <div class="summary-total"><span>Total</span><span id="checkoutTotal">₹0</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ORDER HISTORY VIEW -->
+      <div class="view" id="view-history">
+        <div id="historyLoginPrompt" class="login-prompt" style="display:none;">
+          <div class="icon">🔒</div>
+          <h3>Login to view orders</h3>
+          <p>Your order history is linked to your phone number.</p>
+          <button class="primary-btn js-login-btn" style="margin:0 auto;display:inline-flex;">Login with OTP →</button>
+        </div>
+        <div id="historyLoading" style="display:none;">
+          <div class="skeleton-line w80" style="height:80px;border-radius:16px;"></div>
+          <div class="skeleton-line w80" style="height:80px;border-radius:16px;margin-top:16px;"></div>
+        </div>
+        <div id="historyEmpty" class="cart-empty" style="display:none;">
+          <div class="icon">📋</div>
+          <h3>No orders yet</h3>
+          <p>Your placed orders will appear here.</p>
+          <a href="index.html#categories" class="primary-btn">Start exploring →</a>
+        </div>
+        <div id="historyList"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="container footer-main">
+      <div>
+        <a class="brand footer-brand" href="index.html">
+          <svg class="brand-logo" width="28" height="28" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="12" fill="url(#z-gf)"/><path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="z-gf" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#7657ff"/><stop offset="0.5" stop-color="#20b8ff"/><stop offset="1" stop-color="#00e5ff"/></linearGradient></defs></svg>
+          <span>ZARO<span>ORAT</span></span>
+        </a>
+        <p>Find everything you need, in one place.</p>
+      </div>
+      <div class="footer-links">
+        <div><b>Explore</b><a href="index.html#categories">Categories</a><a href="index.html#popular">Popular businesses</a></div>
+        <div><b>Company</b><a href="#">About us</a><a href="#">Contact</a></div>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 ZAROORAT. All rights reserved.</span>
+      <span>India's Local Discovery Platform</span>
+    </div>
+  </footer>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-backdrop auth-backdrop" id="authBackdrop" hidden>
+    <div class="auth-modal" id="authModal">
+      <button class="auth-modal-close" id="authClose">×</button>
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-icon">✦</div>
+          <span class="auth-eyebrow">Welcome back</span>
+          <h2 class="auth-title">Log in to <em>ZAROORAT</em></h2>
+          <p class="auth-subtitle">Login to place orders and track your history.</p>
+        </div>
+        <form id="authForm">
+          <label class="auth-label" for="authPhone">Mobile Number</label>
+          <div class="auth-phone-wrap">
+            <span class="auth-prefix">+91</span>
+            <input type="tel" id="authPhone" inputmode="numeric" maxlength="10" placeholder="10 digit number" required />
+          </div>
+          <div id="otpField" hidden>
+            <label class="auth-label" for="authOtp" style="margin-top:16px;display:block;">OTP</label>
+            <div class="auth-phone-wrap">
+              <span class="auth-prefix">OTP</span>
+              <input type="tel" id="authOtp" inputmode="numeric" maxlength="6" placeholder="6 digit OTP" required />
+            </div>
+          </div>
+          <button type="submit" id="authSubmit" class="primary-btn" style="width:100%;margin-top:20px;border-radius:14px;padding:14px;font-size:14px;justify-content:center;">Continue with OTP →</button>
+          <div id="authMsg" class="auth-msg"></div>
+        </form>
+        <small class="auth-legal" style="display:block;margin-top:16px;text-align:center;font-size:11px;color:#64748b;">By continuing, you agree to ZAROORAT's Terms of Service.</small>
+      </div>
+    </div>
+  </div>
+
+  <script src="nav.js"></script>
+  <script src="orders.js"></script>
+</body>
+</html>

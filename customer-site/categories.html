@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Categories — ZAROORAT</title>
+  <meta name="description" content="Browse all business categories on ZAROORAT." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .page-hero {
+      background: radial-gradient(circle at 65% 0%, rgba(118,87,255,0.3), transparent 50%),
+                  linear-gradient(135deg, var(--bg-primary), #171d35 60%, #090d1a);
+      padding: 130px 0 60px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .breadcrumb { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-muted); margin-bottom:20px; }
+    .breadcrumb a { color:var(--blue); font-weight:600; }
+    .breadcrumb a:hover { color:#fff; }
+    .breadcrumb span { opacity:.4; }
+    .page-title { font:800 clamp(30px,4vw,52px)/1.1 'Plus Jakarta Sans'; letter-spacing:-1.5px; margin:0 0 10px; color:#fff; }
+    .page-title em { font-style:normal; background:linear-gradient(90deg,#d8c7ff,var(--blue),var(--cyan)); -webkit-background-clip:text; color:transparent; }
+    .page-subtitle { color:var(--text-muted); font-size:15px; margin:0; }
+
+    /* Search bar */
+    .cat-search-wrap {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(17,23,43,0.9);
+      border: 1px solid rgba(118,87,255,0.4);
+      border-radius: 16px; padding: 12px 18px;
+      max-width: 500px; margin-top: 28px;
+    }
+    .cat-search-wrap input {
+      flex:1; background:transparent; border:0; outline:0;
+      color:#fff; font:500 14px 'Inter',sans-serif;
+    }
+    .cat-search-wrap input::placeholder { color:rgba(255,255,255,0.3); }
+
+    /* Category grid */
+    .cats-section { padding: 56px 0 90px; }
+    .cats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+    }
+    .cat-card {
+      background: rgba(17,23,43,0.7);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 24px;
+      padding: 24px 22px;
+      cursor: pointer;
+      text-decoration: none;
+      display: flex; flex-direction: column; gap: 12px;
+      transition: all 0.25s cubic-bezier(0.2,0.8,0.2,1);
+      position: relative; overflow: hidden;
+    }
+    .cat-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(118,87,255,0.08), rgba(32,184,255,0.04));
+      opacity: 0; transition: opacity 0.25s;
+    }
+    .cat-card:hover { border-color:rgba(118,87,255,0.5); transform:translateY(-4px); box-shadow:0 20px 50px rgba(4,7,16,0.5); }
+    .cat-card:hover::before { opacity:1; }
+    .cat-icon-wrap {
+      width: 52px; height: 52px; border-radius: 16px;
+      background: rgba(118,87,255,0.12);
+      border: 1px solid rgba(118,87,255,0.2);
+      display: grid; place-items: center; font-size: 26px;
+      flex-shrink: 0;
+    }
+    .cat-name { font:700 16px 'Plus Jakarta Sans'; color:#fff; margin:0; }
+    .cat-desc { font-size:12px; color:var(--text-muted); line-height:1.5; margin:0; }
+    .cat-subs {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;
+    }
+    .cat-sub {
+      font-size:11px; font-weight:600; color:var(--blue);
+      background: rgba(32,184,255,0.08);
+      border: 1px solid rgba(32,184,255,0.15);
+      border-radius: 20px; padding: 3px 10px;
+    }
+    .cat-arrow {
+      margin-top: auto; align-self: flex-end;
+      font-size: 18px; color: rgba(255,255,255,0.2);
+      transition: color 0.2s, transform 0.2s;
+    }
+    .cat-card:hover .cat-arrow { color: var(--blue); transform: translateX(4px); }
+
+    .no-results { text-align:center; padding:60px 20px; color:var(--text-muted); display:none; }
+    .no-results h3 { color:#fff; font:700 20px 'Plus Jakarta Sans'; margin:0 0 8px; }
+
+    @media (max-width:600px) {
+      .cats-grid { grid-template-columns: 1fr 1fr; gap:12px; }
+      .cat-card { padding:16px 14px; }
+      .cat-subs { display:none; }
+      .desktop-nav { display:none !important; }
+      .menu-btn { display:block !important; }
+    }
+    @media (max-width:380px) {
+      .cats-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html">
+        <svg class="brand-logo" width="34" height="34" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="12" fill="url(#zg1)"/>
+          <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs><linearGradient id="zg1" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#7657ff"/><stop offset=".5" stop-color="#20b8ff"/><stop offset="1" stop-color="#00e5ff"/></linearGradient></defs>
+        </svg>
+        <span>ZARO<span>ORAT</span></span>
+      </a>
+      <nav class="desktop-nav">
+        <a href="categories.html" style="color:#fff;">Categories</a>
+        <a href="explore.html">Explore Businesses</a>
+        <a href="../business-panel/index.html">List Your Business</a>
+      </nav>
+      <a class="ghost-btn js-cart-badge" href="orders.html" style="margin-right:10px;text-decoration:none;">Cart (0)</a>
+      <button class="ghost-btn js-login-btn" type="button">Login</button>
+      <button class="menu-btn" id="menuBtn">☰</button>
+    </div>
+    <div class="mobile-menu" id="mobileMenu" style="display:none;padding:16px 20px;gap:14px;flex-direction:column;background:rgba(11,16,33,0.98);border-top:1px solid rgba(255,255,255,0.08);">
+      <a href="categories.html" style="color:#fff;font-weight:700;font-size:14px;">Categories</a>
+      <a href="explore.html" style="color:#c8cee2;font-weight:600;font-size:14px;">Explore Businesses</a>
+      <a href="../business-panel/index.html" style="color:#c8cee2;font-weight:600;font-size:14px;">List Your Business</a>
+      <a href="orders.html" style="color:#c8cee2;font-weight:600;font-size:14px;">Cart</a>
+      <a href="#" class="js-login-btn" style="color:#c8cee2;font-weight:600;font-size:14px;">Login</a>
+    </div>
+  </header>
+
+  <section class="page-hero">
+    <div class="container">
+      <div class="breadcrumb">
+        <a href="index.html">Home</a><span>›</span><span>Categories</span>
+      </div>
+      <h1 class="page-title">Browse <em>All Categories</em></h1>
+      <p class="page-subtitle">14 categories · hundreds of trusted local businesses</p>
+      <div class="cat-search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="catSearchInput" placeholder="Search categories, e.g. Tiffin, Repair..." />
+      </div>
+    </div>
+  </section>
+
+  <section class="cats-section">
+    <div class="container">
+      <div class="cats-grid" id="catsGrid"></div>
+      <div class="no-results" id="noResults">
+        <h3>No categories found</h3>
+        <p>Try a different keyword.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container footer-main">
+      <div>
+        <a class="brand footer-brand" href="index.html">
+          <svg class="brand-logo" width="28" height="28" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="12" fill="url(#zgf)"/><path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="zgf" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#7657ff"/><stop offset=".5" stop-color="#20b8ff"/><stop offset="1" stop-color="#00e5ff"/></linearGradient></defs></svg>
+          <span>ZARO<span>ORAT</span></span>
+        </a>
+        <p>Find everything you need, in one place.</p>
+      </div>
+      <div class="footer-links">
+        <div><b>Explore</b><a href="categories.html">Categories</a><a href="explore.html">Businesses</a><a href="../business-panel/index.html">Add your business</a></div>
+        <div><b>Company</b><a href="#">About us</a><a href="#">Contact</a><a href="#">Privacy policy</a></div>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 ZAROORAT. All rights reserved.</span>
+      <span>India's Local Discovery Platform</span>
+    </div>
+  </footer>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-backdrop auth-backdrop" id="authBackdrop" hidden>
+    <div class="auth-modal" id="authModal">
+      <button class="auth-modal-close" id="authClose">×</button>
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-icon">✦</div>
+          <span class="auth-eyebrow">Welcome back</span>
+          <h2 class="auth-title">Log in to <em>ZAROORAT</em></h2>
+          <p class="auth-subtitle">Access your saved businesses and track enquiries.</p>
+        </div>
+        <form id="authForm">
+          <label class="auth-label" for="authPhone">Mobile Number</label>
+          <div class="auth-phone-wrap">
+            <span class="auth-prefix">+91</span>
+            <input type="tel" id="authPhone" inputmode="numeric" maxlength="10" placeholder="10 digit number" required />
+          </div>
+          <div id="otpField" hidden>
+            <label class="auth-label" for="authOtp" style="margin-top:16px;display:block;">OTP</label>
+            <div class="auth-phone-wrap">
+              <span class="auth-prefix">OTP</span>
+              <input type="tel" id="authOtp" inputmode="numeric" maxlength="6" placeholder="6 digit OTP" required />
+            </div>
+          </div>
+          <button type="submit" id="authSubmit" class="primary-btn" style="width:100%;margin-top:20px;border-radius:14px;padding:14px;font-size:14px;justify-content:center;">Continue with OTP →</button>
+          <div id="authMsg" class="auth-msg"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="nav.js"></script>
+  <script>
+    const API = '/api';
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+
+    let allCats = [];
+
+    async function loadCategories() {
+      try {
+        const res  = await fetch(`${API}/categories`, { credentials:'include', headers:{'x-demo-mode':'true'} });
+        const data = await res.json();
+        allCats = data.categories || [];
+      } catch(_) {
+        // Fallback inline list if API unavailable
+        allCats = [
+          {id:'shopping-retail',   name:'Shopping & Retail',           icon:'🛍️', description:'Marts, electronics, fashion, furniture, books & local retail stores',       subcategories:['Supermarkets','Electronics','Clothing','Furniture','Jewellery']},
+          {id:'property',          name:'Property & Real Estate',       icon:'🏘️', description:'Buy, sell or rent land, plots, houses, flats & commercial spaces',          subcategories:['Land & Plots','Houses','Flats','PG & Hostel','Commercial']},
+          {id:'food-dining',       name:'Food & Restaurants',           icon:'🍽️', description:'Restaurants, tiffin mess, bakeries, sweets & catering',                     subcategories:['Restaurants','Tiffin & Food','Bakery','Catering','Street Food']},
+          {id:'grocery',           name:'Grocery & Daily Needs',        icon:'🛒', description:'Kirana stores, vegetables, dairy & daily essentials',                       subcategories:['Kirana Stores','Fruits & Vegetables','Dairy','Organic']},
+          {id:'healthcare',        name:'Healthcare & Medical',         icon:'🏥', description:'Clinics, doctors, pharmacies, diagnostic labs & dental care',               subcategories:['Clinics','Pharmacies','Diagnostic Labs','Dental','Ayurveda']},
+          {id:'education',         name:'Education & Coaching',         icon:'🎓', description:'Tutors, coaching institutes, libraries & skill training',                   subcategories:['Tutors','Coaching','Libraries','Computer Training','Music & Art']},
+          {id:'jobs',              name:'Jobs & Careers',               icon:'💼', description:'Full-time, part-time, internships & placement agencies',                   subcategories:['Full-Time Jobs','Part-Time','Internships','Driver Jobs']},
+          {id:'vehicles',          name:'Vehicles & Auto',              icon:'🚗', description:'Cars, bikes, auto repair, spare parts & EV dealers',                       subcategories:['Cars','Bikes','Auto Repair','Spare Parts','EV Dealers']},
+          {id:'home-services',     name:'Home Services & Repairs',      icon:'🔧', description:'Plumbers, electricians, cleaning, packers & movers',                       subcategories:['Repairs','Plumber','Electrician','Cleaning','Packers & Movers']},
+          {id:'beauty',            name:'Beauty & Wellness',            icon:'✂️', description:'Salons, parlours, bridal makeup, spa & fitness gyms',                      subcategories:['Salon & Beauty','Spa','Bridal Makeup','Gym & Fitness','Yoga']},
+          {id:'travel',            name:'Travel & Tourism',             icon:'✈️', description:'Cabs, tour agencies, hotels, resorts & bus rentals',                       subcategories:['Cab & Taxi','Tour Agencies','Hotels','Bus Rental']},
+          {id:'agriculture',       name:'Agriculture & Farming',        icon:'🌾', description:'Seeds, fertilizers, tractors, irrigation & organic produce',               subcategories:['Seeds & Fertilizers','Tractors','Dairy Farming','Organic Produce']},
+          {id:'fashion-laundry',   name:'Tailoring & Laundry',          icon:'🧺', description:'Tailors, boutiques, laundry & dry cleaning',                               subcategories:['Laundry','Tailor & Boutique','Dry Cleaning']},
+          {id:'business-services', name:'Printing & Business Services', icon:'🖨️', description:'Printing, IT repair, photography, events, CA & legal services',            subcategories:['Printing','Computer Repair','Photography','CA & Legal']},
+        ];
+      }
+      renderCats(allCats);
+    }
+
+    function renderCats(list) {
+      const grid = document.getElementById('catsGrid');
+      const none = document.getElementById('noResults');
+      if (!list.length) {
+        grid.innerHTML = '';
+        none.style.display = 'block';
+        return;
+      }
+      none.style.display = 'none';
+      grid.innerHTML = list.map(cat => `
+        <a class="cat-card" href="category.html?cat=${encodeURIComponent(cat.name)}">
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div class="cat-icon-wrap">${esc(cat.icon)}</div>
+            <div>
+              <h3 class="cat-name">${esc(cat.name)}</h3>
+              <p class="cat-desc">${esc(cat.description || '')}</p>
+            </div>
+          </div>
+          <div class="cat-subs">
+            ${(cat.subcategories || []).slice(0,4).map(s => `<span class="cat-sub">${esc(s)}</span>`).join('')}
+            ${(cat.subcategories || []).length > 4 ? `<span class="cat-sub" style="opacity:.6;">+${(cat.subcategories.length - 4)} more</span>` : ''}
+          </div>
+          <span class="cat-arrow">→</span>
+        </a>`).join('');
+    }
+
+    document.getElementById('catSearchInput').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) { renderCats(allCats); return; }
+      renderCats(allCats.filter(c =>
+        c.name.toLowerCase().includes(q) ||
+        (c.description || '').toLowerCase().includes(q) ||
+        (c.subcategories || []).some(s => s.toLowerCase().includes(q))
+      ));
+    });
+
+    document.addEventListener('DOMContentLoaded', loadCategories);
+  </script>
+</body>
+</html>

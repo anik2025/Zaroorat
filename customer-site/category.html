@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Category Results — ZAROORAT</title>
+  <meta name="description" content="Browse local businesses by category on ZAROORAT." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .page-hero {
+      background: radial-gradient(circle at 60% 0%, rgba(118,87,255,0.3), transparent 50%),
+                  linear-gradient(135deg, var(--bg-primary), #171d35 60%, #090d1a);
+      padding: 130px 0 60px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+    .breadcrumb a { color: var(--blue); font-weight: 600; }
+    .breadcrumb a:hover { color: #fff; }
+    .breadcrumb span { opacity: 0.4; }
+    .page-title {
+      font: 800 clamp(28px, 4vw, 48px)/1.1 'Plus Jakarta Sans';
+      letter-spacing: -1.5px;
+      margin: 0 0 10px;
+      color: #fff;
+    }
+    .page-title em {
+      font-style: normal;
+      background: linear-gradient(90deg, #d8c7ff, var(--blue), var(--cyan));
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+    .page-subtitle { color: var(--text-muted); font-size: 15px; margin: 0; }
+    .results-count {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+    .results-count strong { color: var(--blue); }
+
+    .search-bar-wrap {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: rgba(17,23,43,0.9);
+      border: 1px solid rgba(118,87,255,0.4);
+      border-radius: 16px;
+      padding: 10px 16px;
+      margin-top: 28px;
+      max-width: 600px;
+    }
+    .search-bar-wrap input {
+      flex: 1;
+      background: transparent;
+      border: 0;
+      outline: 0;
+      color: #fff;
+      font: 500 14px 'Inter', sans-serif;
+    }
+    .search-bar-wrap input::placeholder { color: rgba(255,255,255,0.35); }
+    .search-bar-wrap button {
+      background: linear-gradient(135deg, var(--violet), var(--blue));
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 16px;
+      color: #fff;
+      font: 700 13px 'Inter', sans-serif;
+      cursor: pointer;
+    }
+
+    .results-section { padding: 50px 0 80px; }
+
+    .sort-filter-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+    .filter-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font: 600 12px 'Inter', sans-serif;
+      color: #c8cee2;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip:hover, .chip.active {
+      background: rgba(118,87,255,0.2);
+      border-color: var(--violet);
+      color: #fff;
+    }
+    .sort-select {
+      background: rgba(17,23,43,0.9);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #c8cee2;
+      font: 600 12px 'Inter', sans-serif;
+      cursor: pointer;
+      outline: 0;
+    }
+
+    .skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; }
+    .skeleton-card {
+      background: rgba(17,23,43,0.7);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 24px;
+      overflow: hidden;
+      animation: shimmer 1.5s infinite;
+    }
+    .skeleton-img { height: 180px; background: rgba(255,255,255,0.05); }
+    .skeleton-body { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+    .skeleton-line { height: 14px; border-radius: 6px; background: rgba(255,255,255,0.07); }
+    .skeleton-line.short { width: 60%; }
+    .skeleton-line.shorter { width: 40%; }
+    @keyframes shimmer {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .no-results {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text-muted);
+    }
+    .no-results .icon { font-size: 56px; margin-bottom: 20px; }
+    .no-results h3 { font: 700 22px 'Plus Jakarta Sans'; color: #fff; margin: 0 0 10px; }
+    .no-results p { font-size: 14px; line-height: 1.6; margin: 0 0 24px; }
+    .no-results a { color: var(--blue); font-weight: 700; }
+
+    /* Reuse business card styles from styles.css + add enquire modal */
+    .enquiry-modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(4,7,16,0.88);
+      backdrop-filter: blur(20px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000; padding: 20px;
+      animation: fadeIn 0.25s ease;
+    }
+    .enquiry-modal-backdrop[hidden] { display: none !important; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    @media (max-width: 768px) {
+      .sort-filter-row { flex-direction: column; align-items: flex-start; }
+      .search-bar-wrap { max-width: 100%; }
+    }
+    @media (max-width: 600px) {
+      .mobile-menu { display: flex !important; flex-direction: column; }
+      .menu-btn { display: block !important; }
+      .desktop-nav { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="index.html" aria-label="ZAROORAT home">
+        <svg class="brand-logo" width="34" height="34" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="12" fill="url(#z-g1)"/>
+          <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="z-g1" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#7657ff"/><stop offset="0.5" stop-color="#20b8ff"/><stop offset="1" stop-color="#00e5ff"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <span>ZARO<span>ORAT</span></span>
+      </a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <a href="index.html">Home</a>
+        <a href="index.html#categories">Categories</a>
+        <a href="../business-panel/index.html">List Your Business</a>
+      </nav>
+      <button class="ghost-btn js-cart-trigger js-cart-badge" type="button" style="margin-right:10px;">Cart (0)</button>
+      <button class="ghost-btn js-login-btn" type="button">Login</button>
+      <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+    </div>
+    <div class="mobile-menu" id="mobileMenu" style="display:none; padding:16px 20px; gap:12px; background:rgba(11,16,33,0.98); border-top:1px solid rgba(255,255,255,0.08);">
+      <a href="index.html" style="color:#c8cee2;font-weight:600;font-size:14px;">Home</a>
+      <a href="index.html#categories" style="color:#c8cee2;font-weight:600;font-size:14px;">Categories</a>
+      <a href="../business-panel/index.html" style="color:#c8cee2;font-weight:600;font-size:14px;">List Your Business</a>
+      <a href="#" class="js-cart-trigger" style="color:#c8cee2;font-weight:600;font-size:14px;">Cart</a>
+      <a href="#" class="js-login-btn" style="color:#c8cee2;font-weight:600;font-size:14px;">Login</a>
+    </div>
+  </header>
+
+  <!-- PAGE HERO -->
+  <section class="page-hero">
+    <div class="container">
+      <div class="breadcrumb">
+        <a href="index.html">Home</a>
+        <span>›</span>
+        <span id="breadcrumbCat">Category</span>
+      </div>
+      <h1 class="page-title" id="pageTitle">Businesses near you</h1>
+      <p class="page-subtitle" id="pageSubtitle">Find trusted local businesses in this category</p>
+      <div class="search-bar-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="refineInput" placeholder="Refine your search..." />
+        <button id="refineBtn">Search</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="results-section">
+    <div class="container">
+      <div class="sort-filter-row">
+        <div class="filter-chips" id="filterChips">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="verified">Verified ✓</button>
+          <button class="chip" data-filter="featured">Featured ★</button>
+        </div>
+        <select class="sort-select" id="sortSelect">
+          <option value="default">Sort: Relevant</option>
+          <option value="rating">Highest Rated</option>
+          <option value="name">A → Z</option>
+        </select>
+      </div>
+
+      <div class="results-count" id="resultsCount"></div>
+
+      <!-- Skeleton loader -->
+      <div class="skeleton-grid" id="skeletonGrid">
+        <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line shorter"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line shorter"></div></div></div>
+        <div class="skeleton-card"><div class="skeleton-img"></div><div class="skeleton-body"><div class="skeleton-line"></div><div class="skeleton-line short"></div><div class="skeleton-line shorter"></div></div></div>
+      </div>
+
+      <div class="business-grid" id="resultsGrid" style="display:none;"></div>
+
+      <div class="no-results" id="noResults" style="display:none;">
+        <div class="icon">🔍</div>
+        <h3>No businesses found</h3>
+        <p>We couldn't find any businesses matching "<strong id="noResultsQuery"></strong>".<br>Try a different keyword or browse all categories.</p>
+        <a href="index.html#categories">← Browse all categories</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="container footer-main">
+      <div>
+        <a class="brand footer-brand" href="index.html">
+          <svg class="brand-logo" width="28" height="28" viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="12" fill="url(#z-gf)"/>
+            <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <defs><linearGradient id="z-gf" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="#7657ff"/><stop offset="0.5" stop-color="#20b8ff"/><stop offset="1" stop-color="#00e5ff"/></linearGradient></defs>
+          </svg>
+          <span>ZARO<span>ORAT</span></span>
+        </a>
+        <p>Find everything you need, in one place.</p>
+      </div>
+      <div class="footer-links">
+        <div>
+          <b>Explore</b>
+          <a href="index.html#categories">Categories</a>
+          <a href="index.html#popular">Popular businesses</a>
+          <a href="../business-panel/index.html">Add your business</a>
+        </div>
+        <div>
+          <b>Company</b>
+          <a href="#">About us</a>
+          <a href="#">Contact</a>
+          <a href="#">Privacy policy</a>
+        </div>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 ZAROORAT. All rights reserved.</span>
+      <span>India's Local Discovery Platform</span>
+    </div>
+  </footer>
+
+  <!-- ENQUIRY MODAL -->
+  <div class="enquiry-modal-backdrop" id="enquiryBackdrop" hidden>
+    <div class="modal" id="enquiryModal">
+      <button class="modal-close" id="enquiryClose" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);color:#fff;font-size:20px;cursor:pointer;display:grid;place-items:center;">×</button>
+      <div class="modal-icon">✉</div>
+      <h2 id="enquiryTitle" style="font:700 20px 'Plus Jakarta Sans';margin:12px 0 4px;">Send Enquiry</h2>
+      <p style="color:var(--text-muted);font-size:13px;margin:0 0 20px;">The business owner will contact you directly.</p>
+      <form id="enquiryModalForm">
+        <input type="hidden" name="businessId" id="enquiryBusinessId">
+        <label style="display:block;margin-bottom:14px;font-size:12px;font-weight:700;color:#c8cee2;text-transform:uppercase;letter-spacing:.5px;">
+          Your Name
+          <input type="text" name="customerName" required placeholder="Enter your full name"
+            style="display:block;width:100%;padding:10px 14px;margin-top:6px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:#fff;font:500 14px 'Inter',sans-serif;outline:0;">
+        </label>
+        <label style="display:block;margin-bottom:14px;font-size:12px;font-weight:700;color:#c8cee2;text-transform:uppercase;letter-spacing:.5px;">
+          Mobile Number
+          <input type="tel" name="customerPhone" required placeholder="10 digit number" maxlength="10"
+            style="display:block;width:100%;padding:10px 14px;margin-top:6px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:#fff;font:500 14px 'Inter',sans-serif;outline:0;">
+        </label>
+        <label style="display:block;margin-bottom:14px;font-size:12px;font-weight:700;color:#c8cee2;text-transform:uppercase;letter-spacing:.5px;">
+          Message
+          <textarea name="message" required rows="3" placeholder="What do you need?"
+            style="display:block;width:100%;padding:10px 14px;margin-top:6px;border-radius:10px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);color:#fff;font:500 14px 'Inter',sans-serif;outline:0;resize:vertical;"></textarea>
+        </label>
+        <button type="submit" class="primary-btn" style="width:100%;">Send Enquiry →</button>
+      </form>
+      <div id="enquiryModalMsg" style="margin-top:12px;font-size:13px;min-height:16px;"></div>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL -->
+  <div class="modal-backdrop auth-backdrop" id="authBackdrop" hidden>
+    <div class="auth-modal" id="authModal">
+      <button class="auth-modal-close" id="authClose">×</button>
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-icon">✦</div>
+          <span class="auth-eyebrow">Welcome back</span>
+          <h2 class="auth-title">Log in to <em>ZAROORAT</em></h2>
+          <p class="auth-subtitle">Access your saved businesses and track enquiries.</p>
+        </div>
+        <form id="authForm">
+          <label class="auth-label" for="authPhone">Mobile Number</label>
+          <div class="auth-phone-wrap">
+            <span class="auth-prefix">+91</span>
+            <input type="tel" id="authPhone" inputmode="numeric" maxlength="10" placeholder="10 digit number" required />
+          </div>
+          <div id="otpField" hidden>
+            <label class="auth-label" for="authOtp" style="margin-top:16px;display:block;">OTP</label>
+            <div class="auth-phone-wrap">
+              <span class="auth-prefix">OTP</span>
+              <input type="tel" id="authOtp" inputmode="numeric" maxlength="6" placeholder="6 digit OTP" required />
+            </div>
+          </div>
+          <button type="submit" id="authSubmit" class="primary-btn" style="width:100%;margin-top:20px;border-radius:14px;padding:14px;font-size:14px;justify-content:center;">Continue with OTP →</button>
+          <div id="authMsg" class="auth-msg"></div>
+        </form>
+        <small class="auth-legal" style="display:block;margin-top:16px;text-align:center;font-size:11px;color:#64748b;">By continuing, you agree to ZAROORAT's Terms of Service.</small>
+      </div>
+    </div>
+  </div>
+
+  <script src="nav.js"></script>
+  <script src="category.js"></script>
+</body>
+</html>

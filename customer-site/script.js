@@ -1,43 +1,5 @@
 const API = '/api';
 
-function renderHome() {
-  console.log('Rendering Home');
-  // Logic to show home section, hide others
-}
-
-function renderCategory(slug) {
-  console.log('Rendering Category:', slug);
-  // Logic to fetch & show category items
-}
-
-function renderBusiness(id) {
-  console.log('Rendering Business:', id);
-  // Logic to show business details
-}
-
-function renderOrders() {
-  console.log('Rendering Orders');
-  // Logic to show orders
-}
-
-function renderCart() {
-  console.log('Rendering Cart');
-  // Logic to show cart
-}
-
-function router() {
-  const hash = window.location.hash || '#home';
-  const [route, param] = hash.split('/');
-  if (routes[route]) {
-    routes[route](param);
-  } else {
-    renderHome();
-  }
-}
-
-window.addEventListener('hashchange', router);
-document.addEventListener('DOMContentLoaded', router);
-
 const CUSTOMER_TOKEN_KEY = 'zaroorat_customer_token';
 const LEGACY_CUSTOMER_TOKEN_KEY = 'kotamitra_customer_token';
 function readCustomerToken() {
@@ -199,15 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function updateCartBadge() {
-  const btn = document.getElementById('cartTrigger');
-  const total = Object.values(cart).reduce((sum, bizGroup) => {
-    return sum + Object.values(bizGroup.products || {}).reduce((s, p) => s + p.qty, 0);
-  }, 0);
-  if (btn) {
-    btn.textContent = `Cart (${total})`;
-  }
-}
+// updateCartBadge is redefined later to handle both cartTrigger and mobileCartTrigger
 
 function addToCart(businessId, businessName, productName, price) {
   if (!cart[businessId]) cart[businessId] = { businessName, products: {} };
@@ -474,6 +428,23 @@ function updateLocationHighlight(optionElements) {
 }
 
 categoryGrid.innerHTML = categories.map((category, index) => `<div class="category-card ${index === 0 ? 'active' : ''}" data-category="${esc(category[1])}" role="button" tabindex="0"><div class="cat-icon">${category[0]}</div><b>${esc(category[1])}</b><small>${esc(category[2])}</small></div>`).join('');
+
+// Category card click — opens drawer (wired once here, works even after updateCategoryCounts re-renders)
+categoryGrid.addEventListener('click', e => {
+  const card = e.target.closest('.category-card');
+  if (!card) return;
+  document.querySelectorAll('.category-card').forEach(c => c.classList.remove('active'));
+  card.classList.add('active');
+  selectCategory(card);
+});
+categoryGrid.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('.category-card');
+  if (!card) return;
+  e.preventDefault();
+  selectCategory(card);
+});
+
 function init3DTilt() {
   const cards = document.querySelectorAll('.business-card, .category-card');
   cards.forEach(card => {
@@ -550,114 +521,8 @@ async function openCategoriesModal() {
   }
 }
 
-function selectCategoryFromModal(categoryName) {
-  document.getElementById('searchInput').value = categoryName;
-  closeModal();
-  document.querySelectorAll('.category-card').forEach(item => item.classList.remove('active'));
-  search(true);
-}
+function normalizeBusiness(business) { const category = String(business.category || '').toLowerCase(); return { ...business, type: category.includes('food') || category.includes('bakery') ? 'food' : category.includes('tutor') || category.includes('pg') ? 'study' : category.includes('property') || category.includes('land') || category.includes('house') || category.includes('flat') ? 'property' : category.includes('health') || category.includes('clinic') ? 'health' : 'service', icon: category.includes('food') ? '🍽️' : category.includes('repair') ? '🔧' : category.includes('laundry') ? '🧺' : category.includes('pg') ? '🏠' : category.includes('tutor') ? '📚' : category.includes('salon') ? '✂️' : category.includes('travel') ? '✈️' : category.includes('health') ? '🏥' : '✦', meta: business.description || business.category || '', rating: business.rating || 'New', reviews: business.reviewCount || '0', tag: business.isVerified ? 'Verified Business' : 'New Listing', filter: category.includes('food') ? 'food' : category.includes('tutor') || category.includes('pg') ? 'students' : 'services' }; }
 
-function selectCategory(card) {
-  if (!card) return;
-  const category = card.dataset.category;
-  if (category === 'View all') {
-    openCategoriesModal();
-  } else {
-    document.getElementById('searchInput').value = category;
-    document.querySelectorAll('.category-card').forEach(item => item.classList.remove('active'));
-    card.classList.add('active');
-    search(false);
-  }
-}
-categoryGrid.addEventListener('click', event => selectCategory(event.target.closest('.category-card')));
-categoryGrid.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectCategory(event.target.closest('.category-card')); } });
-
-function normalizeBusiness(business) { const category = String(business.category || '').toLowerCase(); return { ...business, type: category.includes('food') || category.includes('bakery') ? 'food' : category.includes('tutor') || category.includes('pg') ? 'study' : 'service', icon: category.includes('food') ? '🍛' : category.includes('repair') ? '🔧' : category.includes('laundry') ? '🧺' : category.includes('pg') ? '🏠' : '✦', meta: business.description || business.category || '', rating: business.rating || 'New', reviews: business.reviewCount || '0', tag: business.isVerified ? 'Verified Business' : 'New Listing', filter: category.includes('food') ? 'food' : category.includes('tutor') || category.includes('pg') ? 'students' : 'services' }; }
-function renderBusinesses(list = businesses) {
-  businessGrid.innerHTML = list.map(business => {
-    const businessId = encodeURIComponent(String(business.id || ''));
-    const phone = String(business.whatsapp || '').replace(/\D/g, '').replace(/^0/, '91');
-    return `<article class="business-card">
-      <div class="card-image ${esc(business.type)}">
-        <span>${esc(business.icon)}</span>
-        <span class="verified">✓ ${esc(business.tag)}</span>
-        <button class="heart" type="button" aria-label="Save ${esc(business.name)}">♡</button>
-      </div>
-      <div class="card-body">
-        <div class="card-title">
-          <h3>${esc(business.name)}</h3>
-          <span class="rating">★ ${esc(business.rating)} (${esc(business.reviews)})</span>
-        </div>
-        <p class="card-meta">📍 ${esc(business.area || business.city || business.state)} &nbsp; · &nbsp; ${esc(business.meta)}</p>
-
-        ${Array.isArray(business.products) && business.products.length > 0 ? `
-          <div class="card-products" style="margin-top:12px; border-top:1px solid rgba(255,255,255,0.08); padding-top:10px;">
-            <div style="font-size:11px; font-weight:700; color:var(--blue); text-transform:uppercase; margin-bottom:8px;">Menu / Products</div>
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              ${business.products.map(p => {
-                const pName = typeof p === 'object' && p !== null ? p.name : p;
-                const pPrice = typeof p === 'object' && p !== null ? (p.price || 0) : 0;
-                return `
-                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px;">
-                    <span>${esc(pName)} ${pPrice > 0 ? `<b style="color:var(--cyan);">₹${pPrice}</b>` : ''}</span>
-                    <button type="button" class="add-to-cart-btn ghost-btn"
-                      data-biz-id="${esc(business.id)}"
-                      data-biz-name="${esc(business.name)}"
-                      data-prod-name="${esc(pName)}"
-                      data-prod-price="${pPrice}"
-                      style="padding:3px 8px; font-size:11px; height:auto; border-color:rgba(118, 87, 255, 0.5); cursor:pointer;">
-                      + Add
-                    </button>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        <div class="card-footer" style="margin-top:12px;">
-          ${business.id ? `<button type="button" class="wa-link enquire-trigger-btn" data-id="${esc(business.id)}" data-name="${esc(business.name)}" style="background:none;border:none;cursor:pointer;font-family:inherit;font-size:inherit;padding:0;">Enquire ↗</button>` : '<span class="wa-link muted-action">Enquire after approval</span>'}
-          ${phone ? `<a class="wa-link" href="https://wa.me/${encodeURIComponent(phone)}" target="_blank" rel="noopener">WhatsApp ↗</a>` : ''}
-        </div>
-      </div>
-    </article>`;
-  }).join('');
-  emptyState.hidden = list.length > 0;
-  init3DTilt();
-
-  // Attach click listeners to all Enquire buttons
-  document.querySelectorAll('.enquire-trigger-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      const bid = btn.dataset.id;
-      const bname = btn.dataset.name;
-      openEnquiryModal(bid, bname);
-    });
-  });
-
-  // Attach click listeners to all Add to Cart buttons
-  document.querySelectorAll('.add-to-cart-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      const bizId = btn.dataset.bizId;
-      const bizName = btn.dataset.bizName;
-      const prodName = btn.dataset.prodName;
-      const prodPrice = Number(btn.dataset.prodPrice || 0);
-      addToCart(bizId, bizName, prodName, prodPrice);
-
-      // Update UI visual feedback
-      const originalText = btn.textContent;
-      btn.textContent = 'Added ✔';
-      btn.style.color = 'var(--cyan)';
-      btn.style.borderColor = 'var(--cyan)';
-      setTimeout(() => {
-        btn.textContent = originalText;
-        btn.style.color = '';
-        btn.style.borderColor = '';
-      }, 1000);
-    });
-  });
-}
 async function loadBusinesses() { try { const response = await fetch(`${API}/businesses?demo=true`, { credentials: 'include', headers: { 'x-demo-mode': 'true' } }); if (!response.ok) throw new Error('Businesses API error'); const result = await response.json(); businesses = Array.isArray(result.businesses) ? result.businesses.map(normalizeBusiness) : []; updateCategoryCounts(); } catch (error) { businesses = []; } renderBusinesses(); }
 loadBusinesses();
 function getFilteredBusinesses() {
@@ -678,6 +543,7 @@ const authBackdrop = document.getElementById('authBackdrop');
 const authForm = document.getElementById('authForm');
 const authPhone = document.getElementById('authPhone');
 const authOtp = document.getElementById('authOtp');
+const authMsg = document.getElementById('authMsg');
 const otpField = document.getElementById('otpField');
 const authSubmit = document.getElementById('authSubmit');
 const loginBtn = document.getElementById('loginBtn');
@@ -1221,3 +1087,419 @@ if (modalClose) modalClose.onclick = closeModal;
 if (modalAction) modalAction.onclick = closeModal;
 if (backdrop) backdrop.onclick = event => { if (event.target === backdrop) closeModal(); };
 if (menuButton) menuButton.onclick = () => document.getElementById('mobileMenu')?.classList.toggle('open');
+
+/* ════════════════════════════════════════════════════════
+   DRAWERS — Categories, Explore Businesses, Business Detail
+   Sab kuch ek hi page pe — data share hota hai
+   ════════════════════════════════════════════════════════ */
+
+/* ── Drawer open/close helpers ── */
+function openDrawer(id) {
+  document.getElementById(id).style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => {
+    const el = document.getElementById(id);
+    el.style.opacity = '1';
+  }, 10);
+}
+function closeDrawer(id) {
+  document.getElementById(id).style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+/* ── DRAWER: Categories ── */
+let drawerCatsLoaded = false;
+let drawerCatsAll = [];
+
+async function openCategoriesDrawer() {
+  openDrawer('drawerCategories');
+  if (drawerCatsLoaded) return;
+  const grid = document.getElementById('drawerCatGrid');
+  grid.innerHTML = '<p style="color:var(--text-muted);padding:20px 0;">Loading...</p>';
+
+  try {
+    const res  = await fetch(`${API}/categories`, { credentials: 'include', headers: { 'x-demo-mode': 'true' } });
+    const data = await res.json();
+    drawerCatsAll = data.categories || [];
+  } catch (_) {
+    drawerCatsAll = [
+      { name: 'Shopping & Retail', icon: '🛍️', description: 'Marts, electronics, fashion & local retail', subcategories: ['Supermarkets','Electronics','Clothing','Jewellery'] },
+      { name: 'Property & Real Estate', icon: '🏘️', description: 'Buy, sell or rent land, flats & commercial spaces', subcategories: ['Land & Plots','Houses','Flats','PG & Hostel'] },
+      { name: 'Food & Restaurants', icon: '🍽️', description: 'Restaurants, tiffin, bakeries & catering', subcategories: ['Restaurants','Tiffin & Food','Bakery','Catering'] },
+      { name: 'Grocery & Daily Needs', icon: '🛒', description: 'Kirana stores, vegetables, dairy & essentials', subcategories: ['Kirana Stores','Fruits & Veg','Dairy','Organic'] },
+      { name: 'Healthcare & Medical', icon: '🏥', description: 'Clinics, doctors, pharmacies & labs', subcategories: ['Clinics','Pharmacies','Diagnostic Labs','Dental'] },
+      { name: 'Education & Coaching', icon: '🎓', description: 'Tutors, coaching, libraries & skill training', subcategories: ['Tutors','Coaching','Computer Training','Music & Art'] },
+      { name: 'Jobs & Careers', icon: '💼', description: 'Full-time, part-time & placement agencies', subcategories: ['Full-Time Jobs','Part-Time','Internships'] },
+      { name: 'Vehicles & Auto', icon: '🚗', description: 'Cars, bikes, auto repair & spare parts', subcategories: ['Cars','Bikes','Auto Repair','Spare Parts'] },
+      { name: 'Home Services & Repairs', icon: '🔧', description: 'Plumbers, electricians, cleaning & movers', subcategories: ['Repairs','Plumber','Cleaning','Packers & Movers'] },
+      { name: 'Beauty & Wellness', icon: '✂️', description: 'Salons, spa, bridal makeup & gyms', subcategories: ['Salon & Beauty','Spa','Gym & Fitness','Yoga'] },
+      { name: 'Travel & Tourism', icon: '✈️', description: 'Cabs, tour agencies, hotels & bus rentals', subcategories: ['Cab & Taxi','Tour Agencies','Hotels'] },
+      { name: 'Agriculture & Farming', icon: '🌾', description: 'Seeds, fertilizers, tractors & organic produce', subcategories: ['Seeds & Fertilizers','Tractors','Dairy Farming'] },
+      { name: 'Tailoring & Laundry', icon: '🧺', description: 'Tailors, boutiques, laundry & dry cleaning', subcategories: ['Laundry','Tailor & Boutique','Dry Cleaning'] },
+      { name: 'Printing & Business Services', icon: '🖨️', description: 'Printing, photography, CA & legal services', subcategories: ['Printing','Photography','CA & Legal'] },
+    ];
+  }
+  drawerCatsLoaded = true;
+  renderDrawerCats(drawerCatsAll);
+}
+
+function renderDrawerCats(list) {
+  const grid = document.getElementById('drawerCatGrid');
+  if (!list.length) {
+    grid.innerHTML = '<p style="color:var(--text-muted);text-align:center;padding:40px;">No categories found.</p>';
+    return;
+  }
+  grid.innerHTML = list.map(cat => `
+    <div onclick="selectDrawerCategory('${esc(cat.name)}')" style="
+      background:rgba(17,23,43,0.7); border:1px solid rgba(255,255,255,0.08);
+      border-radius:20px; padding:20px; cursor:pointer;
+      transition:all 0.2s cubic-bezier(0.2,0.8,0.2,1);"
+      onmouseover="this.style.borderColor='rgba(118,87,255,0.5)';this.style.transform='translateY(-3px)'"
+      onmouseout="this.style.borderColor='rgba(255,255,255,0.08)';this.style.transform=''">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <div style="width:46px;height:46px;border-radius:14px;background:rgba(118,87,255,0.12);border:1px solid rgba(118,87,255,0.2);display:grid;place-items:center;font-size:22px;flex-shrink:0;">
+          ${esc(cat.icon)}
+        </div>
+        <div>
+          <div style="font:700 15px 'Plus Jakarta Sans';color:#fff;">${esc(cat.name)}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${esc(cat.description || '')}</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;">
+        ${(cat.subcategories || []).slice(0, 3).map(s =>
+          `<span style="font-size:11px;font-weight:600;color:var(--blue);background:rgba(32,184,255,0.08);border:1px solid rgba(32,184,255,0.15);border-radius:20px;padding:2px 9px;">${esc(s)}</span>`
+        ).join('')}
+        ${(cat.subcategories || []).length > 3 ? `<span style="font-size:11px;color:var(--text-muted);padding:2px 4px;">+${(cat.subcategories.length - 3)} more</span>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function selectDrawerCategory(catName) {
+  closeDrawer('drawerCategories');
+  // Filter businesses on home page and open explore drawer with filter
+  document.getElementById('drawerExploreSearch').value = catName;
+  openExploreDrawer();
+}
+
+document.getElementById('drawerCatSearch')?.addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) { renderDrawerCats(drawerCatsAll); return; }
+  renderDrawerCats(drawerCatsAll.filter(c =>
+    c.name.toLowerCase().includes(q) ||
+    (c.description || '').toLowerCase().includes(q) ||
+    (c.subcategories || []).some(s => s.toLowerCase().includes(q))
+  ));
+});
+
+document.getElementById('closeDrawerCategories')?.addEventListener('click', () => closeDrawer('drawerCategories'));
+
+/* ── DRAWER: Explore Businesses ── */
+function openExploreDrawer() {
+  openDrawer('drawerExplore');
+  renderExploreDrawer();
+}
+
+function renderExploreDrawer() {
+  const q      = (document.getElementById('drawerExploreSearch')?.value || '').trim().toLowerCase();
+  const filter = document.getElementById('drawerExploreFilter')?.value || 'all';
+  const sort   = document.getElementById('drawerExploreSort')?.value   || 'default';
+  const grid   = document.getElementById('drawerExploreGrid');
+  const empty  = document.getElementById('drawerExploreEmpty');
+  const count  = document.getElementById('drawerExploreCount');
+
+  let list = [...businesses];
+
+  if (q) {
+    list = list.filter(b => {
+      const hay = [b.name, b.category, b.description, b.area, b.city].join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }
+  if (filter !== 'all') list = list.filter(b => b.type === filter || b.filter === filter);
+  if (sort === 'rating') list = list.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
+  if (sort === 'name')   list = list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+  count.textContent = `${list.length} business${list.length !== 1 ? 'es' : ''} found`;
+
+  if (!list.length) {
+    grid.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  grid.innerHTML = list.map(b => {
+    const phone = String(b.whatsapp || '').replace(/\D/g, '').replace(/^0/, '91');
+    return `
+    <article class="business-card" style="cursor:pointer;"
+      onclick="if(!event.target.closest('button,a')) openBizDetailDrawer('${esc(b.id)}')">
+      <div class="card-image ${esc(b.type)}">
+        <span>${esc(b.icon)}</span>
+        <span class="verified">✓ ${esc(b.tag)}</span>
+        <button class="heart" type="button" onclick="event.stopPropagation()">♡</button>
+      </div>
+      <div class="card-body">
+        <div class="card-title">
+          <h3>${esc(b.name)}</h3>
+          <span class="rating">★ ${esc(b.rating)} (${esc(b.reviews)})</span>
+        </div>
+        <p class="card-meta">📍 ${esc(b.area || b.city || b.state || 'India')} &nbsp;·&nbsp; ${esc(b.meta)}</p>
+        <div class="card-footer">
+          <button type="button" onclick="event.stopPropagation(); openEnquiryModal('${esc(b.id)}','${esc(b.name)}')"
+            style="background:none;border:none;cursor:pointer;font-family:inherit;font-size:13px;padding:0;color:var(--blue);font-weight:700;">
+            Enquire ↗
+          </button>
+          ${phone ? `<a class="wa-link" href="https://wa.me/${encodeURIComponent(phone)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">WhatsApp ↗</a>` : ''}
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+  init3DTilt();
+}
+
+document.getElementById('drawerExploreSearch')?.addEventListener('input', renderExploreDrawer);
+document.getElementById('drawerExploreFilter')?.addEventListener('change', renderExploreDrawer);
+document.getElementById('drawerExploreSort')?.addEventListener('change', renderExploreDrawer);
+document.getElementById('closeDrawerExplore')?.addEventListener('click', () => closeDrawer('drawerExplore'));
+
+/* ── DRAWER: Business Detail ── */
+function openBizDetailDrawer(bizId) {
+  const b = businesses.find(x => String(x.id) === String(bizId));
+  if (!b) return;
+
+  document.getElementById('bizDetailBreadcrumb').textContent = b.category || 'Business';
+  document.getElementById('bizDetailContent').innerHTML = renderBizDetailHTML(b);
+  openDrawer('drawerBizDetail');
+
+  // Attach add-to-cart listeners
+  document.querySelectorAll('#bizDetailContent .add-to-cart-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      addToCart(btn.dataset.bizId, btn.dataset.bizName, btn.dataset.prodName, Number(btn.dataset.prodPrice || 0));
+      btn.textContent = 'Added ✓';
+      btn.style.background = 'linear-gradient(135deg,#10b981,#059669)';
+      setTimeout(() => {
+        btn.textContent = '+ Add';
+        btn.style.background = '';
+      }, 1200);
+    });
+  });
+}
+
+function renderBizDetailHTML(b) {
+  const phone = String(b.whatsapp || b.phone || '').replace(/\D/g, '').replace(/^0/, '91');
+  const stars = Math.round(parseFloat(b.rating) || 0);
+
+  const productsHTML = Array.isArray(b.products) && b.products.length
+    ? b.products.map(p => {
+        const pName  = typeof p === 'object' ? (p.name || '') : String(p);
+        const pPrice = typeof p === 'object' ? (p.price || 0) : 0;
+        return `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+          <div>
+            <div style="font-weight:600;color:#fff;font-size:14px;">${esc(pName)}</div>
+            ${pPrice > 0 ? `<div style="color:var(--cyan);font-weight:700;font-size:13px;margin-top:3px;">₹${pPrice}</div>` : ''}
+          </div>
+          <button class="add-to-cart-btn" type="button"
+            data-biz-id="${esc(b.id)}" data-biz-name="${esc(b.name)}"
+            data-prod-name="${esc(pName)}" data-prod-price="${pPrice}"
+            style="background:linear-gradient(135deg,var(--violet),var(--blue));border:0;border-radius:10px;padding:7px 16px;color:#fff;font:700 12px 'Inter',sans-serif;cursor:pointer;white-space:nowrap;">
+            + Add
+          </button>
+        </div>`;
+      }).join('')
+    : '<p style="color:var(--text-muted);padding:16px 0;">No products listed yet.</p>';
+
+  return `
+  <div style="display:grid;grid-template-columns:1fr 300px;gap:32px;align-items:flex-start;">
+    <!-- Left -->
+    <div>
+      <div style="display:flex;align-items:center;gap:20px;margin-bottom:24px;">
+        <div style="width:80px;height:80px;border-radius:20px;background:linear-gradient(135deg,#20265a,#11172b);border:1px solid rgba(255,255,255,0.1);display:grid;place-items:center;font-size:36px;flex-shrink:0;">
+          ${esc(b.icon || '✦')}
+        </div>
+        <div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            ${b.isVerified ? `<span style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);color:#10b981;font:700 11px 'Inter';padding:3px 10px;border-radius:20px;">✓ Verified</span>` : ''}
+            ${b.isFeatured ? `<span style="background:rgba(255,200,87,0.12);border:1px solid rgba(255,200,87,0.35);color:var(--gold);font:700 11px 'Inter';padding:3px 10px;border-radius:20px;">★ Featured</span>` : ''}
+            ${b.category ? `<span style="background:rgba(118,87,255,0.15);border:1px solid rgba(118,87,255,0.3);color:#c4b5fd;font:700 11px 'Inter';padding:3px 10px;border-radius:20px;">${esc(b.category)}</span>` : ''}
+          </div>
+          <h2 style="font:800 clamp(22px,3vw,32px)/1.1 'Plus Jakarta Sans';letter-spacing:-1px;margin:0 0 6px;color:#fff;">${esc(b.name)}</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--text-muted);">
+            ${b.area || b.city ? `<span>📍 ${esc([b.area, b.city, b.state].filter(Boolean).join(', '))}</span>` : ''}
+            ${b.rating ? `<span>★ ${esc(b.rating)} (${esc(b.reviewCount || 0)} reviews)</span>` : ''}
+          </div>
+        </div>
+      </div>
+
+      ${b.description ? `
+      <div style="background:rgba(17,23,43,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:22px;margin-bottom:20px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--blue);margin-bottom:12px;">About</div>
+        <p style="color:#c8cee2;font-size:14px;line-height:1.75;margin:0;">${esc(b.description)}</p>
+      </div>` : ''}
+
+      ${Array.isArray(b.products) && b.products.length ? `
+      <div style="background:rgba(17,23,43,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:22px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--blue);margin-bottom:4px;">Menu / Products</div>
+        ${productsHTML}
+      </div>` : ''}
+    </div>
+
+    <!-- Sidebar -->
+    <div style="position:sticky;top:20px;">
+      <div style="background:rgba(17,23,43,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:22px;margin-bottom:16px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--blue);margin-bottom:16px;">Contact & Location</div>
+        ${b.area || b.city ? `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:13px;color:#c8cee2;"><span style="font-size:16px;">📍</span>${esc([b.area, b.city, b.state].filter(Boolean).join(', '))}</div>` : ''}
+        ${b.address ? `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:13px;color:#c8cee2;"><span style="font-size:16px;">🏠</span>${esc(b.address)}</div>` : ''}
+        ${b.category ? `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;font-size:13px;color:#c8cee2;"><span style="font-size:16px;">🗂️</span>${esc(b.category)}</div>` : ''}
+        ${phone ? `<a href="https://wa.me/${phone}?text=Hello%20${encodeURIComponent(b.name)},%20I%20found%20you%20on%20Zaroorat."
+            target="_blank" rel="noopener"
+            style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border-radius:14px;background:linear-gradient(135deg,#25d366,#128c7e);border:0;color:#fff;font:700 14px 'Inter';cursor:pointer;text-decoration:none;margin-top:16px;">
+            💬 WhatsApp
+          </a>` : ''}
+        <button onclick="openEnquiryModal('${esc(b.id)}','${esc(b.name)}')"
+          style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border-radius:14px;background:linear-gradient(135deg,var(--violet),var(--blue));border:0;color:#fff;font:700 14px 'Inter';cursor:pointer;margin-top:10px;box-sizing:border-box;">
+          ✉ Send Enquiry
+        </button>
+      </div>
+
+      ${b.rating ? `
+      <div style="background:rgba(17,23,43,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:18px;padding:22px;text-align:center;">
+        <div style="font:800 44px/1 'Plus Jakarta Sans';color:var(--gold);">${esc(b.rating)}</div>
+        <div style="font-size:20px;color:var(--gold);margin:6px 0;">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</div>
+        <div style="font-size:13px;color:var(--text-muted);">${esc(b.reviewCount || 0)} reviews</div>
+      </div>` : ''}
+    </div>
+  </div>`;
+}
+
+document.getElementById('closeDrawerBizDetail')?.addEventListener('click', () => closeDrawer('drawerBizDetail'));
+
+/* ── Nav link wiring ── */
+document.getElementById('navCategories')?.addEventListener('click', e => { e.preventDefault(); openCategoriesDrawer(); });
+document.getElementById('navExplore')?.addEventListener('click',    e => { e.preventDefault(); openExploreDrawer(); });
+document.getElementById('mobileNavCategories')?.addEventListener('click', e => {
+  e.preventDefault();
+  document.getElementById('mobileMenu').classList.remove('open');
+  openCategoriesDrawer();
+});
+document.getElementById('mobileNavExplore')?.addEventListener('click', e => {
+  e.preventDefault();
+  document.getElementById('mobileMenu').classList.remove('open');
+  openExploreDrawer();
+});
+document.getElementById('mobileLoginTrigger')?.addEventListener('click', e => {
+  e.preventDefault();
+  document.getElementById('mobileMenu').classList.remove('open');
+  if (currentAccessToken) {
+    if (confirm('Already signed in. Do you want to sign out?')) {
+      clearCustomerToken();
+      currentAccessToken = '';
+      if (loginBtn) loginBtn.textContent = 'Login';
+      e.target.textContent = 'Login';
+    }
+  } else {
+    openAuthModal();
+  }
+});
+
+/* Escape key closes any open drawer */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  ['drawerCategories', 'drawerExplore', 'drawerBizDetail'].forEach(id => {
+    if (document.getElementById(id)?.style.display === 'block') closeDrawer(id);
+  });
+});
+
+/* Home page business cards → open detail drawer instead of navigating */
+function renderBusinesses(list = businesses) {
+  businessGrid.innerHTML = list.map(business => {
+    const phone = String(business.whatsapp || '').replace(/\D/g, '').replace(/^0/, '91');
+    return `<article class="business-card" style="cursor:pointer;"
+      onclick="if(!event.target.closest('button,a')) openBizDetailDrawer('${esc(String(business.id || ''))}')">
+      <div class="card-image ${esc(business.type)}">
+        <span>${esc(business.icon)}</span>
+        <span class="verified">✓ ${esc(business.tag)}</span>
+        <button class="heart" type="button" aria-label="Save ${esc(business.name)}" onclick="event.stopPropagation()">♡</button>
+      </div>
+      <div class="card-body">
+        <div class="card-title">
+          <h3>${esc(business.name)}</h3>
+          <span class="rating">★ ${esc(business.rating)} (${esc(business.reviews)})</span>
+        </div>
+        <p class="card-meta">📍 ${esc(business.area || business.city || business.state || '')} &nbsp;·&nbsp; ${esc(business.meta)}</p>
+        ${Array.isArray(business.products) && business.products.length > 0 ? `
+          <div class="card-products" style="margin-top:12px;border-top:1px solid rgba(255,255,255,0.08);padding-top:10px;">
+            <div style="font-size:11px;font-weight:700;color:var(--blue);text-transform:uppercase;margin-bottom:8px;">Menu / Products</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              ${business.products.map(p => {
+                const pName  = typeof p === 'object' && p !== null ? p.name : p;
+                const pPrice = typeof p === 'object' && p !== null ? (p.price || 0) : 0;
+                return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                  <span>${esc(pName)} ${pPrice > 0 ? `<b style="color:var(--cyan);">₹${pPrice}</b>` : ''}</span>
+                  <button type="button" class="add-to-cart-btn ghost-btn"
+                    data-biz-id="${esc(business.id)}" data-biz-name="${esc(business.name)}"
+                    data-prod-name="${esc(pName)}" data-prod-price="${pPrice}"
+                    style="padding:3px 8px;font-size:11px;height:auto;border-color:rgba(118,87,255,0.5);cursor:pointer;"
+                    onclick="event.stopPropagation()">+ Add</button>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>` : ''}
+        <div class="card-footer" style="margin-top:12px;">
+          ${business.id ? `<button type="button" class="wa-link enquire-trigger-btn"
+            data-id="${esc(business.id)}" data-name="${esc(business.name)}"
+            style="background:none;border:none;cursor:pointer;font-family:inherit;font-size:inherit;padding:0;"
+            onclick="event.stopPropagation()">Enquire ↗</button>` : ''}
+          ${phone ? `<a class="wa-link" href="https://wa.me/${encodeURIComponent(phone)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">WhatsApp ↗</a>` : ''}
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+  emptyState.hidden = list.length > 0;
+  init3DTilt();
+
+  document.querySelectorAll('.enquire-trigger-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.preventDefault();
+      openEnquiryModal(btn.dataset.id, btn.dataset.name);
+    });
+  });
+  document.querySelectorAll('#businessGrid .add-to-cart-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.preventDefault();
+      addToCart(btn.dataset.bizId, btn.dataset.bizName, btn.dataset.prodName, Number(btn.dataset.prodPrice || 0));
+      btn.textContent = 'Added ✔';
+      btn.style.color = 'var(--cyan)'; btn.style.borderColor = 'var(--cyan)';
+      setTimeout(() => { btn.textContent = '+ Add'; btn.style.color = ''; btn.style.borderColor = ''; }, 1000);
+    });
+  });
+}
+
+/* Category cards on home → open explore drawer with filter */
+function selectCategory(card) {
+  if (!card) return;
+  const category = card.dataset.category;
+  if (category === 'View all') {
+    openCategoriesDrawer();
+  } else {
+    document.getElementById('drawerExploreSearch').value = category;
+    openExploreDrawer();
+  }
+}
+
+function selectCategoryFromModal(categoryName) {
+  closeModal();
+  document.getElementById('drawerExploreSearch').value = categoryName;
+  openExploreDrawer();
+}
+
+/* Cart badge — update both cartTrigger and mobileCartTrigger */
+function updateCartBadge() {
+  const total = Object.values(cart).reduce((s, g) => s + Object.values(g.products || {}).reduce((a, p) => a + p.qty, 0), 0);
+  const label = `Cart (${total})`;
+  const btn = document.getElementById('cartTrigger');
+  const mob = document.getElementById('mobileCartTrigger');
+  if (btn) btn.textContent = label;
+  if (mob) mob.textContent = label;
+}

@@ -1,53 +1,174 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Login — ZAROORAT</title>
+  <meta name="description" content="Log in to ZAROORAT with mobile OTP." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="login.css">
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 50% 20%, #151d38 0%, #060913 70%);
+      margin: 0;
+    }
+    .login-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+    .login-box {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(15, 22, 41, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 28px;
+      padding: 40px 32px;
+      backdrop-filter: blur(28px);
+      box-shadow: 0 30px 90px rgba(4, 7, 16, 0.85);
+    }
+    .back-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 24px;
+      text-decoration: none;
+    }
+    .back-home:hover { color: #fff; }
+  </style>
 </head>
 <body>
-  <main class="auth-shell">
-    <a class="brand" href="index.html">
-        <svg class="brand-logo" width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <rect width="36" height="36" rx="12" fill="url(#z-grad)"/>
-            <path d="M10 12H26M26 12L10 24H26" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <defs>
-              <linearGradient id="z-grad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#7657ff"/>
-                <stop offset="0.5" stop-color="#20b8ff"/>
-                <stop offset="1" stop-color="#00e5ff"/>
-              </linearGradient>
-            </defs>
-        </svg>
-        <span>ZARO<span>ORAT</span></span>
-    </a>
-    <section class="auth-card">
-      <div class="auth-icon">✦</div>
-      <span class="eyebrow">WELCOME BACK</span>
-      <h1>Login to your<br><em>ZAROORAT account.</em></h1>
-      <p>Log in to access your saved businesses, track your enquiries, and get personalized local recommendations.</p>
-      <form id="loginForm">
-        <label>Mobile Number
-          <div class="phone-input-wrap">
-            <span class="prefix">+91</span>
-            <input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit number" required>
+  <div class="login-container">
+    <div class="login-box">
+      <a href="index.html" class="back-home">← Back to Home</a>
+      <div style="text-align: center; margin-bottom: 24px;">
+        <div style="width: 52px; height: 52px; background: linear-gradient(135deg, #7657ff, #20b8ff); border-radius: 16px; display: grid; place-items: center; margin: 0 auto 14px; font-size: 22px; color: #fff;">✦</div>
+        <span style="font-size: 10px; font-weight: 800; letter-spacing: 1.8px; color: #20b8ff; text-transform: uppercase;">Secure Access</span>
+        <h1 style="font: 800 28px/1.2 'Plus Jakarta Sans'; letter-spacing: -1px; margin: 8px 0 6px; color: #fff;">Log in to <em>ZAROORAT</em></h1>
+        <p style="font-size: 14px; color: var(--text-muted); margin: 0;">Enter your mobile number to receive an instant OTP.</p>
+      </div>
+
+      <form id="standaloneLoginForm">
+        <label class="auth-label" for="phoneInput">Mobile Number</label>
+        <div class="auth-phone-wrap">
+          <span class="auth-prefix">+91</span>
+          <input type="tel" id="phoneInput" inputmode="numeric" maxlength="10" placeholder="10 digit number" required />
+        </div>
+
+        <div id="standaloneOtpGroup" style="display:none; margin-top: 16px;">
+          <label class="auth-label" for="otpInput">One-Time Password</label>
+          <div class="auth-phone-wrap">
+            <span class="auth-prefix">OTP</span>
+            <input type="tel" id="otpInput" inputmode="numeric" maxlength="6" placeholder="6 digit OTP" />
           </div>
-        </label>
-        <button class="submit" type="submit">Continue with OTP <span>→</span></button>
+        </div>
+
+        <button type="submit" id="submitBtn" class="auth-submit" style="margin-top: 24px;">Continue with OTP →</button>
+        <div id="loginMsg" style="margin-top: 14px; font-size: 13px; text-align: center; min-height: 18px;"></div>
       </form>
-      <div class="divider"><span>or</span></div>
-      <button class="whatsapp" id="whatsappBtn" type="button">◉ Continue with WhatsApp</button>
-      <div class="message" id="message"></div>
-      <small class="legal">By continuing, you agree to ZAROORAT's Terms of Service and Privacy Policy.</small>
-    </section>
-    <a class="back" href="index.html">← Back to Home</a>
-  </main>
-  <!-- Optional GSAP/Lenis globals may be provided by a trusted local build; CSS motion remains the safe fallback. -->
-  <script src="../frontend-motion.js" defer></script>
-  <script src="login.js"></script>
+    </div>
+  </div>
+
+  <footer style="border-top: 1px solid rgba(255,255,255,0.08); padding: 24px 0; text-align: center; font-size: 12px; color: var(--text-muted);">
+    © 2026 ZAROORAT. All rights reserved.
+  </footer>
+
+  <script>
+    const API = '/api';
+    const CUSTOMER_TOKEN_KEY = 'zaroorat_customer_token';
+    let pendingPhone = '';
+    let step = 'phone'; // 'phone' or 'otp'
+
+    const form = document.getElementById('standaloneLoginForm');
+    const phoneInput = document.getElementById('phoneInput');
+    const otpInput = document.getElementById('otpInput');
+    const otpGroup = document.getElementById('standaloneOtpGroup');
+    const submitBtn = document.getElementById('submitBtn');
+    const loginMsg = document.getElementById('loginMsg');
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      loginMsg.textContent = '';
+
+      if (step === 'phone') {
+        const phone = phoneInput.value.replace(/\D/g, '');
+        if (!/^\d{10}$/.test(phone)) {
+          loginMsg.textContent = 'Please enter a valid 10-digit mobile number.';
+          loginMsg.style.color = 'var(--coral)';
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Requesting OTP...';
+
+        try {
+          const res = await fetch(`${API}/auth/request-otp`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Failed to request OTP');
+
+          pendingPhone = phone;
+          step = 'otp';
+          otpGroup.style.display = 'block';
+          if (data.developmentOtp) {
+            otpInput.value = data.developmentOtp;
+          }
+          submitBtn.textContent = 'Verify & Login →';
+          phoneInput.disabled = true;
+        } catch (err) {
+          loginMsg.textContent = err.message;
+          loginMsg.style.color = 'var(--coral)';
+        } finally {
+          submitBtn.disabled = false;
+        }
+      } else {
+        const otp = otpInput.value.trim();
+        if (!/^\d{6}$/.test(otp)) {
+          loginMsg.textContent = 'Please enter a valid 6-digit OTP.';
+          loginMsg.style.color = 'var(--coral)';
+          return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Verifying...';
+
+        try {
+          const res = await fetch(`${API}/auth/verify-otp`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone: pendingPhone, otp })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Verification failed');
+
+          localStorage.setItem(CUSTOMER_TOKEN_KEY, data.accessToken);
+          loginMsg.textContent = '✓ Logged in successfully! Redirecting...';
+          loginMsg.style.color = '#10b981';
+          setTimeout(() => {
+            window.location.href = 'index.html';
+          }, 1200);
+        } catch (err) {
+          loginMsg.textContent = err.message;
+          loginMsg.style.color = 'var(--coral)';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Verify & Login →';
+        }
+      }
+    });
+  </script>
 </body>
 </html>

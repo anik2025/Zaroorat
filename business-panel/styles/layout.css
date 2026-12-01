@@ -98,7 +98,9 @@ button {
 /* ── Sidebar ── */
 .sidebar {
   position: fixed;
-  inset: var(--bp-topbar-height) 0 auto 0;
+  top: var(--bp-topbar-height);
+  left: 0;
+  bottom: 0;
   width: var(--bp-sidebar-width);
   background: var(--bp-bg-card);
   border-right: 1px solid var(--bp-border);
@@ -106,6 +108,7 @@ button {
   flex-direction: column;
   z-index: 50;
   box-shadow: var(--bp-shadow-xs);
+  overflow-y: auto;
   transform: translateX(0);
   transition: transform var(--bp-duration-base) var(--bp-ease-smooth);
 }
@@ -175,15 +178,14 @@ button {
 
 /* ── Page Wrapper ── */
 .page-wrapper {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+  display: block;
 }
 
 .page-content {
   margin-left: var(--bp-sidebar-width);
-  padding: var(--bp-space-6) var(--bp-space-8) var(--bp-space-16);
-  flex: 1;
+  margin-top: var(--bp-topbar-height);
+  min-height: calc(100vh - var(--bp-topbar-height));
+  padding: var(--bp-space-8) var(--bp-space-8) var(--bp-space-16);
 }
 
 .page {
