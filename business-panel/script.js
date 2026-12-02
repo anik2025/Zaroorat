@@ -374,7 +374,51 @@ document.addEventListener('DOMContentLoaded', () => {
     catalogSection.hidden = true;
   });
 
-  logoutBtn.addEventListener('click', async () => {
+  const navBilling = document.getElementById('navBilling');
+  const billingSection = document.getElementById('billing-section');
+  const billingContent = document.getElementById('billing-content');
+  const billingMessage = document.getElementById('billingMessage');
+
+  navBilling.addEventListener('click', () => {
+    navDashboard.classList.remove('active');
+    navRegister.classList.remove('active');
+    navCatalog.classList.remove('active');
+    navBilling.classList.add('active');
+    dashboardSection.hidden = true;
+    registerSection.hidden = true;
+    catalogSection.hidden = true;
+    billingSection.hidden = false;
+    loadBillingSection();
+  });
+
+  async function loadBillingSection() {
+    billingContent.innerHTML = `<div style="text-align:center;padding:40px;color:var(--bp-text-muted)">Loading subscription plans...</div>`;
+    try {
+      const res = await fetch(`${API}/subscriptions/plans`, { credentials: 'include' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load plans');
+
+      const plans = data.plans || [];
+      billingContent.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--bp-space-6);">
+          ${plans.map(p => `
+            <div class="sheet" style="padding:var(--bp-space-6);display:flex;flex-direction:column;gap:var(--bp-space-4);">
+              <h3 style="margin:0;font-size:var(--bp-text-xl);">${esc(p.name)}</h3>
+              <p style="margin:0;color:var(--bp-text-secondary);">${esc(p.description)}</p>
+              <div style="font-size:var(--bp-text-2xl);font-weight:800;color:var(--bp-text-main);">₹${(p.amount / 100).toFixed(2)} <span style="font-size:var(--bp-text-base);font-weight:400;color:var(--bp-text-muted);">/${p.interval}</span></div>
+              <button class="btn-primary" onclick="initiateSubscription('${esc(p.id)}')">Upgrade to ${esc(p.name)}</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (err) {
+      billingContent.innerHTML = `<div style="color:var(--bp-danger);padding:20px;">Failed to load billing: ${esc(err.message)}</div>`;
+    }
+  }
+
+  window.initiateSubscription = async (planId) => {
+    alert('Subscription flow for ' + planId + ' (Not implemented yet)');
+  };
     try {
       if (currentSessionToken) {
         await fetch(`${API}/auth/logout`, { method: 'POST', credentials: 'include', headers: { Authorization: `Bearer ${currentSessionToken}` } });

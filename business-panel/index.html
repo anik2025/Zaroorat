@@ -55,6 +55,10 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
             Add Business
           </button>
+          <button class="sidebar-item" id="navBilling">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            Billing
+          </button>
         </nav>
         <div class="sidebar-divider"></div>
           <div class="sidebar-footer">
@@ -67,6 +71,22 @@
     <!-- Page Content -->
     <main class="page-content">
       <div class="page">
+        <!-- Billing Section -->
+        <section id="billing-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">BILLING & SUBSCRIPTION</span>
+              <h2>Subscription Plans</h2>
+            </div>
+          </div>
+          <div class="sheet-body">
+            <div id="billing-content">
+              <!-- Subscription cards will be rendered here -->
+            </div>
+            <div class="form-message" id="billingMessage" role="status"></div>
+          </div>
+        </section>
+
         <!-- Login Section -->
         <section id="login-section" class="sheet">
           <div class="sheet-header">
