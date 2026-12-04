@@ -372,6 +372,7 @@ document.addEventListener('DOMContentLoaded', () => {
     registerSection.hidden = false;
     dashboardSection.hidden = true;
     catalogSection.hidden = true;
+    if (typeof initWizard === 'function') initWizard();
   });
 
   const navBilling = document.getElementById('navBilling');
@@ -419,6 +420,8 @@ document.addEventListener('DOMContentLoaded', () => {
   window.initiateSubscription = async (planId) => {
     alert('Subscription flow for ' + planId + ' (Not implemented yet)');
   };
+
+  const handleLogout = async () => {
     try {
       if (currentSessionToken) {
         await fetch(`${API}/auth/logout`, { method: 'POST', credentials: 'include', headers: { Authorization: `Bearer ${currentSessionToken}` } });
@@ -426,17 +429,24 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
     localStorage.removeItem('zaroorat_owner_token');
     localStorage.removeItem('zaroorat_owner_phone');
+    localStorage.removeItem('zaroorat_owner_role');
     currentSessionToken = '';
     currentUserPhone = '';
     sidebarNav.hidden = true;
     dashboardSection.hidden = true;
     registerSection.hidden = true;
+    catalogSection.hidden = true;
+    billingSection.hidden = true;
     loginSection.hidden = false;
     loginForm.reset();
     otpField.hidden = true;
     loginBtn.textContent = 'Request OTP →';
     setLoginMessage('', '');
-  });
+  };
+
+  logoutBtn.addEventListener('click', handleLogout);
+  const logoutBtnTop = document.getElementById('logoutBtnTop');
+  if (logoutBtnTop) logoutBtnTop.addEventListener('click', handleLogout);
 });
 
 function setLoginMessage(text, type) {

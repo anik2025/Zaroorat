@@ -35,7 +35,16 @@ function runMigrations(db) {
   for (const file of files) {
     if (applied.has(file)) continue;
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
-    db.exec(sql);
+    const statements = sql.split(';').map(s => s.trim()).filter(Boolean);
+    for (const stmt of statements) {
+      try {
+        db.exec(stmt);
+      } catch (err) {
+        if (!String(err.message).includes('duplicate column') && !String(err.message).includes('already exists')) {
+          throw err;
+        }
+      }
+    }
     db.prepare('INSERT INTO schema_migrations (filename, applied_at) VALUES (?, ?)').run(file, new Date().toISOString());
   }
 }
@@ -127,13 +136,67 @@ function readData(db) {
       trackStock: unbool(r.track_stock),
       lowStockThreshold: r.low_stock_threshold !== undefined && r.low_stock_threshold !== null ? Number(r.low_stock_threshold) : 5,
       imageUrl: r.image_url,
+      type: r.type || 'goods',
+      status: r.status || 'published',
+      sku: r.sku || '',
+      barcode: r.barcode || '',
+      hsnSac: r.hsn_sac || '',
+      taxPercent: r.tax_percent !== undefined && r.tax_percent !== null ? Number(r.tax_percent) : 0,
+      wholesalePrice: r.wholesale_price !== undefined && r.wholesale_price !== null ? Number(r.wholesale_price) : 0,
+      bulkPrice: r.bulk_price !== undefined && r.bulk_price !== null ? Number(r.bulk_price) : 0,
+      moq: r.moq !== undefined && r.moq !== null ? Number(r.moq) : 1,
+      serviceConfig: p(r.service_config) || {},
+      variants: p(r.variants) || [],
+      media: p(r.media) || [],
+      branchId: r.branch_id || '',
       deleted: unbool(r.deleted),
       createdAt: r.created_at,
       updatedAt: r.updated_at || undefined
     });
   }
 
-  return { businesses, enquiries, orders, reviews, subscriptions, catalog };
+  const onboardingDraftsRows = db.prepare('SELECT * FROM onboarding_drafts').all();
+  const onboardingDrafts = {};
+  for (const r of onboardingDraftsRows) {
+    onboardingDrafts[r.owner_phone] = {
+      ownerPhone: r.owner_phone,
+      draftStep: r.draft_step,
+      formData: p(r.form_data) || {},
+      updatedAt: r.updated_at,
+      expiresAt: r.expires_at
+    };
+  }
+
+  const businessDocuments = db.prepare('SELECT * FROM business_documents').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    ownerPhone: r.owner_phone,
+    docType: r.doc_type,
+    fileName: r.file_name,
+    filePath: r.file_path,
+    mimeType: r.mime_type,
+    fileSize: r.file_size,
+    status: r.status,
+    createdAt: r.created_at
+  }));
+
+  const branches = db.prepare('SELECT * FROM business_branches').all().map(r => ({
+    id: r.id,
+    parentBusinessId: r.parent_business_id,
+    ownerPhone: r.owner_phone,
+    name: r.name,
+    address: r.address,
+    area: r.area,
+    city: r.city,
+    state: r.state,
+    phone: r.phone,
+    whatsapp: r.whatsapp || '',
+    isActive: unbool(r.is_active),
+    operatingHours: p(r.operating_hours) || {},
+    createdAt: r.created_at
+  }));
+
+  return { businesses, enquiries, orders, reviews, subscriptions, catalog, onboardingDrafts, businessDocuments, branches };
 }
 
 function rowToBusiness(r) {
@@ -152,6 +215,17 @@ function rowToBusiness(r) {
     products: p(r.products) || [],
     pricing: r.pricing || '',
     images: p(r.images) || [],
+    logoUrl: r.logo_url || '',
+    coverUrl: r.cover_url || '',
+    website: r.website || '',
+    socialLinks: p(r.social_links) || {},
+    operatingHours: p(r.operating_hours) || {},
+    holidays: p(r.holidays) || [],
+    parentBusinessId: r.parent_business_id || '',
+    isPrimary: unbool(r.is_primary),
+    isActive: unbool(r.is_active),
+    notificationPrefs: p(r.notification_prefs) || { whatsapp: true, sms: true, email: false },
+    profileCompletionScore: r.profile_completion_score || 0,
     status: r.status,
     isVerified: unbool(r.is_verified),
     isFeatured: unbool(r.is_featured),
@@ -163,7 +237,6 @@ function rowToBusiness(r) {
     latitude: r.latitude !== null && r.latitude !== undefined ? Number(r.latitude) : undefined,
     longitude: r.longitude !== null && r.longitude !== undefined ? Number(r.longitude) : undefined,
     availabilityStatus: r.availability_status || 'open',
-    operatingHours: p(r.operating_hours) || {},
     rating: r.rating === null || r.rating === undefined ? undefined : (r.rating === 'New' ? 'New' : Number(r.rating)),
     reviewCount: r.review_count || 0,
     createdAt: r.created_at,
@@ -180,8 +253,13 @@ function writeData(data, db) {
      description, products, pricing, images, status, is_verified, is_featured,
      owner_claimed, owner_phone, owner_verified_at, subscription_tier,
      subscription_expires_at, rating, review_count, latitude, longitude,
-     availability_status, operating_hours, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+     availability_status, operating_hours, logo_url, cover_url, website, social_links,
+     holidays, parent_business_id, is_primary, is_active, notification_prefs, profile_completion_score, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+
+  const upsertBranch = db.prepare(`INSERT OR REPLACE INTO business_branches
+    (id, parent_business_id, owner_phone, name, address, area, city, state, phone, whatsapp, is_active, operating_hours, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
   const upsertEnquiry = db.prepare(`INSERT OR REPLACE INTO enquiries
     (id, business_id, customer_name, customer_phone, message, status, created_at, updated_at)
@@ -204,8 +282,18 @@ function writeData(data, db) {
   const upsertCatalogItem = db.prepare(`INSERT OR REPLACE INTO catalog_items
     (id, business_id, name, description, price, category, in_stock,
      stock_quantity, track_stock, low_stock_threshold, image_url,
-     deleted, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+     deleted, created_at, updated_at,
+     type, status, sku, barcode, hsn_sac, tax_percent,
+     wholesale_price, bulk_price, moq, service_config, variants, media, branch_id)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+
+  const upsertDraft = db.prepare(`INSERT OR REPLACE INTO onboarding_drafts
+    (owner_phone, draft_step, form_data, updated_at, expires_at)
+    VALUES (?,?,?,?,?)`);
+
+  const upsertDoc = db.prepare(`INSERT OR REPLACE INTO business_documents
+    (id, business_id, owner_phone, doc_type, file_name, file_path, mime_type, file_size, status, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`);
 
   db.exec('BEGIN');
   try {
@@ -224,7 +312,17 @@ function writeData(data, db) {
         b.longitude !== undefined && b.longitude !== null ? Number(b.longitude) : null,
         b.availabilityStatus || 'open',
         j(b.operatingHours || {}),
+        b.logoUrl || '', b.coverUrl || '', b.website || '', j(b.socialLinks || {}),
+        j(b.holidays || []), b.parentBusinessId || '', bool(b.isPrimary !== false), bool(b.isActive !== false),
+        j(b.notificationPrefs || {whatsapp:true,sms:true,email:false}), b.profileCompletionScore || 0,
         b.createdAt, b.updatedAt || null
+      );
+    }
+    for (const br of (data.branches || [])) {
+      upsertBranch.run(
+        br.id, br.parentBusinessId, br.ownerPhone, br.name, br.address,
+        br.area || '', br.city, br.state, br.phone, br.whatsapp || '',
+        bool(br.isActive !== false), j(br.operatingHours || {}), br.createdAt
       );
     }
     for (const e of (data.enquiries || [])) {
@@ -252,7 +350,25 @@ function writeData(data, db) {
           item.price || 0, item.category || '', bool(item.inStock !== false),
           item.stockQuantity || 0, bool(item.trackStock),
           item.lowStockThreshold || 5, item.imageUrl || '', bool(item.deleted),
-          item.createdAt, item.updatedAt || null);
+          item.createdAt, item.updatedAt || null,
+          item.type || 'goods', item.status || 'published', item.sku || '', item.barcode || '',
+          item.hsnSac || '', Number(item.taxPercent) || 0,
+          Number(item.wholesalePrice) || 0, Number(item.bulkPrice) || 0, Number(item.moq) || 1,
+          j(item.serviceConfig || {}), j(item.variants || []), j(item.media || []), item.branchId || '');
+      }
+    }
+    if (data.onboardingDrafts) {
+      for (const [phone, d] of Object.entries(data.onboardingDrafts)) {
+        if (d) {
+          upsertDraft.run(d.ownerPhone || phone, d.draftStep || 1, j(d.formData || {}), d.updatedAt || new Date().toISOString(), d.expiresAt || new Date(Date.now() + 7*86400000).toISOString());
+        }
+      }
+    }
+    if (data.businessDocuments) {
+      for (const doc of (data.businessDocuments || [])) {
+        if (doc) {
+          upsertDoc.run(doc.id, doc.businessId || null, doc.ownerPhone, doc.docType, doc.fileName, doc.filePath, doc.mimeType, doc.fileSize, doc.status || 'uploaded', doc.createdAt);
+        }
       }
     }
     db.exec('COMMIT');

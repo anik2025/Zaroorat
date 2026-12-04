@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "categories": [
     {
       "id": "shopping-retail",
@@ -17,6 +17,11 @@
         "Stationery & Books",
         "Jewellery & Gifts",
         "Hardware & Tools"
+      ],
+      "attributes": [
+        { "name": "brand_authorization", "label": "Brand Authorization / Dealership", "type": "text", "required": false, "placeholder": "e.g. Authorized Samsung Dealer" },
+        { "name": "has_delivery", "label": "Home Delivery Available", "type": "checkbox", "required": false },
+        { "name": "return_policy_days", "label": "Return Policy (Days)", "type": "number", "required": false, "placeholder": "7" }
       ]
     },
     {
@@ -43,6 +48,12 @@
         "PG & Hostel",
         "Warehouse & Godown",
         "Agricultural Land"
+      ],
+      "attributes": [
+        { "name": "transaction_type", "label": "Transaction Type", "type": "select", "required": true, "options": ["Buy", "Sell", "Rent"] },
+        { "name": "bhk", "label": "Configuration (BHK / Type)", "type": "select", "required": false, "options": ["Plot / Land", "1 BHK", "2 BHK", "3 BHK", "4+ BHK", "Commercial Space", "PG / Hostel"] },
+        { "name": "carpet_area_sqft", "label": "Carpet Area (sq.ft)", "type": "number", "required": false, "placeholder": "e.g. 1200" },
+        { "name": "furnishing_status", "label": "Furnishing Status", "type": "select", "required": false, "options": ["Unfurnished", "Semi-Furnished", "Fully Furnished"] }
       ]
     },
     {
@@ -59,6 +70,12 @@
         "Street Food & Snacks",
         "Catering Services",
         "Sweets & Dairy"
+      ],
+      "attributes": [
+        { "name": "dietary_type", "label": "Dietary Offering", "type": "select", "required": true, "options": ["Veg Only", "Non-Veg Only", "Both Veg & Non-Veg"] },
+        { "name": "fssai_license_no", "label": "FSSAI License Number", "type": "text", "required": true, "placeholder": "14-digit FSSAI number" },
+        { "name": "seating_capacity", "label": "Seating Capacity", "type": "number", "required": false, "placeholder": "e.g. 40" },
+        { "name": "home_delivery", "label": "Home Delivery / Tiffin Service", "type": "checkbox", "required": false }
       ]
     },
     {
@@ -74,6 +91,11 @@
         "Dairy & Milk Booths",
         "Organic & Dry Fruits",
         "Drinking Water Supply"
+      ],
+      "attributes": [
+        { "name": "home_delivery", "label": "Home Delivery Available", "type": "checkbox", "required": false },
+        { "name": "organic_available", "label": "Organic Products Available", "type": "checkbox", "required": false },
+        { "name": "min_order_amount", "label": "Minimum Order for Free Delivery (₹)", "type": "number", "required": false, "placeholder": "200" }
       ]
     },
     {
@@ -90,6 +112,12 @@
         "Dental & Eye Care",
         "Ayurveda & Physiotherapy",
         "Veterinary Care"
+      ],
+      "attributes": [
+        { "name": "qualification", "label": "Doctor / Practitioner Qualification", "type": "text", "required": false, "placeholder": "e.g. MBBS, MD" },
+        { "name": "registration_no", "label": "Medical Council Registration No.", "type": "text", "required": false, "placeholder": "Registration number" },
+        { "name": "emergency_service", "label": "24/7 Emergency Service", "type": "checkbox", "required": false },
+        { "name": "consultation_fee", "label": "Standard Consultation Fee (₹)", "type": "number", "required": false, "placeholder": "500" }
       ]
     },
     {
@@ -106,6 +134,11 @@
         "Computer & Skill Training",
         "Libraries & Study Rooms",
         "Music, Dance & Art"
+      ],
+      "attributes": [
+        { "name": "board_or_stream", "label": "Board / Subjects / Stream", "type": "text", "required": true, "placeholder": "e.g. CBSE, JEE/NEET, Commerce" },
+        { "name": "batch_timings", "label": "Batch Timings Available", "type": "text", "required": false, "placeholder": "Morning & Evening batches" },
+        { "name": "max_students_per_batch", "label": "Max Students Per Batch", "type": "number", "required": false, "placeholder": "25" }
       ]
     },
     {
@@ -122,6 +155,10 @@
         "Delivery & Driver Jobs",
         "Office & Admin Staff",
         "Placement Agencies"
+      ],
+      "attributes": [
+        { "name": "employment_type", "label": "Employment Type", "type": "select", "required": true, "options": ["Full-Time", "Part-Time", "Contract", "Internship", "Freelance"] },
+        { "name": "salary_range", "label": "Salary / Stipend Range", "type": "text", "required": false, "placeholder": "e.g. ₹15,000 - ₹25,000 / month" }
       ]
     },
     {
@@ -140,6 +177,11 @@
         "Auto Repair & Service",
         "Spare Parts & Tyres",
         "EV Dealers & Charging"
+      ],
+      "attributes": [
+        { "name": "vehicle_type", "label": "Primary Focus", "type": "select", "required": true, "options": ["Cars", "Two-Wheelers", "Commercial Vehicles", "EV & Charging", "Multi-brand Service"] },
+        { "name": "rc_transfer_support", "label": "RC Transfer Assistance", "type": "checkbox", "required": false },
+        { "name": "test_drive_available", "label": "Test Drive Available", "type": "checkbox", "required": false }
       ]
     },
     {
@@ -157,6 +199,11 @@
         "Packers & Movers",
         "Carpentry & Painting",
         "Pest Control & CCTV"
+      ],
+      "attributes": [
+        { "name": "service_warranty_days", "label": "Service Warranty (Days)", "type": "number", "required": false, "placeholder": "30" },
+        { "name": "hourly_rate", "label": "Estimated Hourly Rate (₹)", "type": "number", "required": false, "placeholder": "350" },
+        { "name": "emergency_support", "label": "Emergency Callout Available", "type": "checkbox", "required": false }
       ]
     },
     {
@@ -172,6 +219,11 @@
         "Bridal Makeup",
         "Gym & Fitness",
         "Yoga & Meditation"
+      ],
+      "attributes": [
+        { "name": "gender_focus", "label": "Gender Focus", "type": "select", "required": true, "options": ["Unisex", "Men Only", "Women Only"] },
+        { "name": "bridal_makeup_available", "label": "Bridal Makeup Services", "type": "checkbox", "required": false },
+        { "name": "home_service_available", "label": "Home Service Available", "type": "checkbox", "required": false }
       ]
     },
     {
@@ -187,6 +239,11 @@
         "Hotels & Resorts",
         "Bus & Tempo Traveller",
         "Ticket & Visa Services"
+      ],
+      "attributes": [
+        { "name": "cab_types", "label": "Fleet Types Available", "type": "text", "required": false, "placeholder": "Sedan, SUV, Tempo Traveller" },
+        { "name": "tour_packages", "label": "Custom Tour Packages", "type": "checkbox", "required": false },
+        { "name": "hotel_rating", "label": "Hotel Category Rating", "type": "select", "required": false, "options": ["Standard", "Deluxe", "Luxury 3-Star", "Luxury 5-Star"] }
       ]
     },
     {
@@ -202,6 +259,11 @@
         "Dairy & Poultry Farming",
         "Irrigation & Solar Pumps",
         "Organic Farm Produce"
+      ],
+      "attributes": [
+        { "name": "organic_certified", "label": "Certified Organic", "type": "checkbox", "required": false },
+        { "name": "equipment_rental", "label": "Tractor / Equipment Rental", "type": "checkbox", "required": false },
+        { "name": "bulk_supply", "label": "Bulk Wholesale Supply", "type": "checkbox", "required": false }
       ]
     },
     {
@@ -216,6 +278,11 @@
         "Tailor & Boutique",
         "Dry Cleaning & Steam Press",
         "Uniforms & Alterations"
+      ],
+      "attributes": [
+        { "name": "services_offered", "label": "Services Offered", "type": "text", "required": true, "placeholder": "Custom Tailoring, Dry Cleaning, Steam Ironing" },
+        { "name": "express_delivery", "label": "Same-Day Express Service", "type": "checkbox", "required": false },
+        { "name": "home_pickup", "label": "Free Home Pickup & Delivery", "type": "checkbox", "required": false }
       ]
     },
     {
@@ -231,6 +298,10 @@
         "Photography & Events",
         "CA, Legal & Tax Services",
         "Digital & Marketing"
+      ],
+      "attributes": [
+        { "name": "gst_tax_support", "label": "GST / Tax Filing Expertise", "type": "checkbox", "required": false },
+        { "name": "consultation_type", "label": "Mode of Service", "type": "select", "required": true, "options": ["Online / Remote", "At Office / On-Site", "Both Online & On-Site"] }
       ]
     }
   ]

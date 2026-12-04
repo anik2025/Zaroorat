@@ -306,7 +306,10 @@ function checkRateLimit(req, res, actionKey, maxRequests, windowMs) {
   return true;
 }
 
-const VALID_CATEGORIES = new Set(['Tiffin & Food', 'PG & Hostel', 'Laundry', 'Repairs', 'Tutors', 'Salon & Beauty', 'Printing', 'Bakery & Cakes', 'Cleaning', 'Packers & Movers', 'Tailor & Boutique', 'Shopping & Retail', 'Property: Buy/Rent/Sell', 'Land & Plots', 'Houses & Flats', 'Commercial Property', 'Vehicles', 'Agriculture', 'Travel & Tourism', 'Healthcare', 'Jobs']);
+const VALID_CATEGORIES = new Set([
+  'Tiffin & Food', 'PG & Hostel', 'Laundry', 'Repairs', 'Tutors', 'Salon & Beauty', 'Printing', 'Bakery & Cakes', 'Cleaning', 'Packers & Movers', 'Tailor & Boutique', 'Shopping & Retail', 'Property: Buy/Rent/Sell', 'Land & Plots', 'Houses & Flats', 'Commercial Property', 'Vehicles', 'Agriculture', 'Travel & Tourism', 'Healthcare', 'Jobs',
+  'Shopping & Retail', 'Property & Real Estate', 'Food & Restaurants', 'Grocery & Daily Needs', 'Healthcare & Medical', 'Education & Coaching', 'Jobs & Careers', 'Vehicles & Auto', 'Home Services & Repairs', 'Beauty & Wellness', 'Travel & Tourism', 'Agriculture & Farming', 'Tailoring & Laundry', 'Printing & Business Services'
+]);
 const PHONE_PATTERN = /^[6-9]\d{9}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function text(value) { return typeof value === 'string' ? value.trim() : null; }
@@ -429,7 +432,99 @@ function validateCatalogItemInput(input) {
   const imageUrl = input.imageUrl === undefined ? '' : text(input.imageUrl);
   if (imageUrl === null || imageUrl.length > 500) throw validationError('Image URL must be at most 500 characters');
   if (imageUrl && !/^https?:\/\/|^\/uploads\//.test(imageUrl)) throw validationError('Image URL must start with http://, https://, or /uploads/');
-  return { name, description, price, category, inStock, stockQuantity, trackStock, lowStockThreshold, imageUrl };
+
+  const ITEM_TYPES = new Set(['goods', 'service']);
+  const ITEM_STATUSES = new Set(['draft', 'submitted', 'approved', 'published', 'rejected', 'archived']);
+  const TAX_SLABS = new Set([0, 5, 12, 18, 28]);
+  const type = input.type === undefined ? 'goods' : text(input.type);
+  if (!ITEM_TYPES.has(type)) throw validationError('Item type must be goods or service');
+  const status = input.status === undefined ? 'published' : text(input.status);
+  if (!ITEM_STATUSES.has(status)) throw validationError('Invalid catalog item status');
+  const sku = input.sku === undefined ? '' : text(input.sku);
+  if (sku === null || sku.length > 64) throw validationError('SKU must be at most 64 characters');
+  const barcode = input.barcode === undefined ? '' : text(input.barcode);
+  if (barcode === null || barcode.length > 64) throw validationError('Barcode must be at most 64 characters');
+  const hsnSac = input.hsnSac === undefined ? '' : text(input.hsnSac);
+  if (hsnSac === null || (hsnSac && !/^\d{4,8}$/.test(hsnSac))) throw validationError('HSN/SAC must be 4 to 8 digits');
+  const taxPercent = input.taxPercent === undefined ? 0 : Number(input.taxPercent);
+  if (!TAX_SLABS.has(taxPercent)) throw validationError('Tax percent must be one of 0, 5, 12, 18, 28');
+  const wholesalePrice = input.wholesalePrice === undefined ? 0 : Number(input.wholesalePrice);
+  if (!Number.isFinite(wholesalePrice) || wholesalePrice < 0 || wholesalePrice > 10000000) throw validationError('Wholesale price must be a non-negative number up to 1,00,00,000');
+  const bulkPrice = input.bulkPrice === undefined ? 0 : Number(input.bulkPrice);
+  if (!Number.isFinite(bulkPrice) || bulkPrice < 0 || bulkPrice > 10000000) throw validationError('Bulk price must be a non-negative number up to 1,00,00,000');
+  const moq = input.moq === undefined ? 1 : Number(input.moq);
+  if (!Number.isInteger(moq) || moq < 1 || moq > 100000) throw validationError('Minimum order quantity must be an integer of at least 1');
+  const branchId = input.branchId === undefined ? '' : text(input.branchId);
+  if (branchId === null || (branchId && !UUID_PATTERN.test(branchId))) throw validationError('Enter a valid branch ID');
+
+  let serviceConfig = {};
+  if (type === 'service') {
+    const cfg = input.serviceConfig && typeof input.serviceConfig === 'object' && !Array.isArray(input.serviceConfig) ? input.serviceConfig : {};
+    const durationMinutes = cfg.durationMinutes === undefined ? 0 : Number(cfg.durationMinutes);
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 0 || durationMinutes > 1440) throw validationError('Service duration must be 0 to 1440 minutes');
+    const locationType = cfg.locationType === undefined ? 'on_site' : text(cfg.locationType);
+    if (!new Set(['on_site', 'doorstep']).has(locationType)) throw validationError('Service location must be on_site or doorstep');
+    serviceConfig = { durationMinutes, locationType, bookingEnabled: Boolean(cfg.bookingEnabled), prepaymentRequired: Boolean(cfg.prepaymentRequired) };
+  }
+
+  const variants = [];
+  if (input.variants !== undefined) {
+    if (!Array.isArray(input.variants)) throw validationError('Variants must be an array');
+    if (input.variants.length > 50) throw validationError('A product can have at most 50 variants');
+    const seenSku = new Set();
+    for (const variant of input.variants) {
+      if (!variant || typeof variant !== 'object' || Array.isArray(variant)) throw validationError('Each variant must be an object');
+      const variantName = text(variant.name);
+      if (!variantName || variantName.length > 150) throw validationError('Variant name must be 1 to 150 characters');
+      const variantSku = variant.sku === undefined ? '' : text(variant.sku);
+      if (variantSku === null || variantSku.length > 64) throw validationError('Variant SKU must be at most 64 characters');
+      if (variantSku) {
+        const key = variantSku.toLowerCase();
+        if (seenSku.has(key)) throw validationError('Duplicate variant SKU: ' + variantSku);
+        seenSku.add(key);
+      }
+      const variantBarcode = variant.barcode === undefined ? '' : text(variant.barcode);
+      if (variantBarcode === null || variantBarcode.length > 64) throw validationError('Variant barcode must be at most 64 characters');
+      const variantPrice = variant.price === undefined ? price : Number(variant.price);
+      if (!Number.isFinite(variantPrice) || variantPrice < 0 || variantPrice > 10000000) throw validationError('Variant price must be a non-negative number up to 1,00,00,000');
+      const variantStock = variant.stockQuantity === undefined ? 0 : Number(variant.stockQuantity);
+      if (!Number.isInteger(variantStock) || variantStock < 0 || variantStock > 1000000) throw validationError('Variant stock must be a non-negative integer');
+      const variantImage = variant.imageUrl === undefined ? '' : text(variant.imageUrl);
+      if (variantImage === null || variantImage.length > 500) throw validationError('Variant image URL must be at most 500 characters');
+      if (variantImage && !/^https?:\/\/|^\/uploads\//.test(variantImage)) throw validationError('Variant image URL must start with http://, https://, or /uploads/');
+      const attributes = variant.attributes && typeof variant.attributes === 'object' && !Array.isArray(variant.attributes) ? variant.attributes : {};
+      const safeAttributes = {};
+      for (const [key, value] of Object.entries(attributes).slice(0, 20)) {
+        const cleanKey = text(key);
+        const cleanValue = text(value);
+        if (cleanKey && cleanKey.length <= 40 && cleanValue !== null && cleanValue.length <= 80) safeAttributes[cleanKey] = cleanValue;
+      }
+      variants.push({
+        id: UUID_PATTERN.test(String(variant.id || '')) ? String(variant.id) : crypto.randomUUID(),
+        name: variantName, sku: variantSku, barcode: variantBarcode, price: variantPrice,
+        stockQuantity: variantStock, imageUrl: variantImage, attributes: safeAttributes
+      });
+    }
+  }
+
+  const media = [];
+  if (input.media !== undefined) {
+    if (!Array.isArray(input.media)) throw validationError('Media must be an array');
+    if (input.media.length > 12) throw validationError('A product can have at most 12 media items');
+    for (const entry of input.media) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw validationError('Each media entry must be an object');
+      const mediaType = entry.mediaType === undefined ? 'image' : text(entry.mediaType);
+      if (!new Set(['image', 'video']).has(mediaType)) throw validationError('Media type must be image or video');
+      const mediaUrl = text(entry.url);
+      if (!mediaUrl || mediaUrl.length > 500 || !/^https?:\/\/|^\/uploads\//.test(mediaUrl)) throw validationError('Media URL must start with http://, https://, or /uploads/');
+      media.push({ id: UUID_PATTERN.test(String(entry.id || '')) ? String(entry.id) : crypto.randomUUID(), mediaType, url: mediaUrl, isPrimary: Boolean(entry.isPrimary) });
+    }
+  }
+
+  return {
+    name, description, price, category, inStock, stockQuantity, trackStock, lowStockThreshold, imageUrl,
+    type, status, sku, barcode, hsnSac, taxPercent, wholesalePrice, bulkPrice, moq, branchId, serviceConfig, variants, media
+  };
 }
 
 function recalculateBusinessRating(businessId, data) {
@@ -591,10 +686,10 @@ function clearSessionCookie(res) {
 }
 
 function token(req) {
-  const cookies = parseCookies(req);
-  if (cookies['kotamitra_session']) return cookies['kotamitra_session'];
   const value = req.headers.authorization || '';
-  return value.startsWith('Bearer ') ? value.slice(7) : '';
+  if (value.startsWith('Bearer ')) return value.slice(7);
+  const cookies = parseCookies(req);
+  return cookies['kotamitra_session'] || '';
 }
 
 function validateCsrfOrOrigin(req, res) {
@@ -612,7 +707,14 @@ function validateCsrfOrOrigin(req, res) {
 }
 
 function requireAdmin(req, res) { const session = getLiveSession(req); if (!session || session.role !== 'admin') { json(res, 401, { error: 'Admin login required' }); return false; } return true; }
-function requireOwner(req, res) { const session = getLiveSession(req); if (!session || session.role !== 'owner' || !session.phone) { json(res, 401, { error: 'Owner login required' }); return null; } return session; }
+function requireOwner(req, res) {
+  const session = getLiveSession(req);
+  if (!session || !session.phone) {
+    json(res, 401, { error: 'Owner login required' });
+    return null;
+  }
+  return session;
+}
 function requireCustomer(req, res) { const session = getLiveSession(req); if (!session || !session.phone || !['customer', 'owner'].includes(session.role)) { json(res, 401, { error: 'Customer login required' }); return null; } return session; }
 function validateOrderInput(input, data, session) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw validationError('Request body must be a JSON object');
@@ -1201,6 +1303,27 @@ const server = http.createServer(async (req, res) => {
       data.catalog = data.catalog || {};
       data.catalog[businessId] = data.catalog[businessId] || [];
       if (data.catalog[businessId].filter(i => !i.deleted).length >= 200) return json(res, 400, { error: 'A business can have at most 200 catalog items' });
+
+      // Business-wide SKU uniqueness check
+      const existingSkus = new Set();
+      for (const existingItem of data.catalog[businessId]) {
+        if (existingItem.deleted) continue;
+        if (existingItem.sku) existingSkus.add(existingItem.sku.toLowerCase());
+        for (const v of (existingItem.variants || [])) {
+          if (v && v.sku) existingSkus.add(v.sku.toLowerCase());
+        }
+      }
+      if (itemInput.sku && existingSkus.has(itemInput.sku.toLowerCase())) {
+        return json(res, 400, { error: 'Duplicate item SKU: ' + itemInput.sku });
+      }
+      for (const v of (itemInput.variants || [])) {
+        if (v && v.sku) {
+          const sk = v.sku.toLowerCase();
+          if (existingSkus.has(sk)) return json(res, 400, { error: 'Duplicate variant SKU: ' + v.sku });
+          existingSkus.add(sk);
+        }
+      }
+
       const item = { id: crypto.randomUUID(), businessId, ...itemInput, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       data.catalog[businessId].push(item);
       writeData(data, req, url);
@@ -1257,16 +1380,148 @@ const server = http.createServer(async (req, res) => {
       const items = (data.catalog[businessId] || []).filter(item => item && !item.deleted);
       return json(res, 200, { businessId, items });
     }
+    if (req.method === 'GET' && url.pathname === '/api/owner/onboarding/draft') {
+      const session = requireCustomer(req, res); if (!session) return;
+      const data = readData(req, url);
+      data.onboardingDrafts = data.onboardingDrafts || {};
+      const draft = data.onboardingDrafts[session.phone] || null;
+      return json(res, 200, { draft });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/owner/onboarding/draft') {
+      const session = requireCustomer(req, res); if (!session) return;
+      const input = await body(req);
+      const data = readData(req, url);
+      data.onboardingDrafts = data.onboardingDrafts || {};
+      data.onboardingDrafts[session.phone] = {
+        ownerPhone: session.phone,
+        draftStep: Number(input.draftStep || 1),
+        formData: input.formData || {},
+        updatedAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 7 * 86400000).toISOString()
+      };
+      writeData(data, req, url);
+      return json(res, 200, { ok: true, draft: data.onboardingDrafts[session.phone] });
+    }
+    if (req.method === 'DELETE' && url.pathname === '/api/owner/onboarding/draft') {
+      const session = requireCustomer(req, res); if (!session) return;
+      const data = readData(req, url);
+      data.onboardingDrafts = data.onboardingDrafts || {};
+      delete data.onboardingDrafts[session.phone];
+      writeData(data, req, url);
+      return json(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/owner/upload-document') {
+      const session = requireCustomer(req, res); if (!session) return;
+      const contentType = String(req.headers['content-type'] || '').toLowerCase();
+      const ALLOWED_MIME = new Set(['application/pdf', 'image/jpeg', 'image/png']);
+      const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+      let fileBuffer;
+      let filename = 'document.pdf';
+      let mimeType = 'application/pdf';
+
+      if (contentType.startsWith('application/json')) {
+        const input = await body(req);
+        const dataUri = text(input.data || input.base64);
+        if (!dataUri) return json(res, 400, { error: 'Missing data field' });
+        const match = dataUri.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9\-\.+]+);base64,(.+)$/i);
+        if (match) {
+          mimeType = match[1].toLowerCase();
+          fileBuffer = Buffer.from(match[2], 'base64');
+        } else {
+          fileBuffer = Buffer.from(dataUri, 'base64');
+        }
+        if (input.filename) filename = path.basename(input.filename);
+        if (input.mimeType && ALLOWED_MIME.has(input.mimeType.toLowerCase())) mimeType = input.mimeType.toLowerCase();
+      } else if (contentType.startsWith('multipart/form-data')) {
+        const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^\s;]+))/);
+        const boundary = boundaryMatch ? (boundaryMatch[1] || boundaryMatch[2]) : null;
+        if (!boundary) return json(res, 400, { error: 'Missing multipart boundary' });
+
+        const chunks = [];
+        let totalSize = 0;
+        let tooLarge = false;
+        await new Promise((resolve, reject) => {
+          req.on('data', chunk => {
+            totalSize += chunk.length;
+            if (totalSize > MAX_BYTES + 65536 && !tooLarge) { tooLarge = true; req.resume(); }
+            if (!tooLarge) chunks.push(chunk);
+          });
+          req.on('end', resolve);
+          req.on('error', reject);
+        });
+        if (tooLarge) return json(res, 413, { error: 'Document file too large (max 5 MB)' });
+
+        const rawBuffer = Buffer.concat(chunks);
+        const rawStr = rawBuffer.toString('binary');
+        const sepRegex = new RegExp(`--${boundary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+        const parts = rawStr.split(sepRegex).slice(1, -1);
+        if (!parts.length) return json(res, 400, { error: 'No file data in multipart body' });
+
+        const part = parts[0];
+        const headerEnd = part.indexOf('\r\n\r\n');
+        if (headerEnd === -1) return json(res, 400, { error: 'Invalid multipart headers' });
+        const headersStr = part.slice(0, headerEnd);
+        const fileBinary = part.slice(headerEnd + 4, part.endsWith('\r\n') ? part.length - 2 : part.length);
+
+        const filenameMatch = headersStr.match(/filename="([^"]+)"/i);
+        if (filenameMatch) filename = path.basename(filenameMatch[1]);
+        const typeMatch = headersStr.match(/Content-Type:\s*([^\r\n]+)/i);
+        if (typeMatch) mimeType = typeMatch[1].trim().toLowerCase();
+        fileBuffer = Buffer.from(fileBinary, 'binary');
+      } else {
+        return json(res, 415, { error: 'Content-Type must be multipart/form-data or application/json' });
+      }
+
+      if (!ALLOWED_MIME.has(mimeType)) {
+        return json(res, 400, { error: 'Invalid file type. Allowed: PDF, JPEG, PNG' });
+      }
+      if (fileBuffer.length > MAX_BYTES) {
+        return json(res, 413, { error: 'Document file exceeds 5 MB limit' });
+      }
+
+      const docId = crypto.randomUUID();
+      const docsDir = path.join(DATA_DIR, 'documents');
+      fs.mkdirSync(docsDir, { recursive: true });
+      const savedFileName = `${docId}_${filename}`;
+      const savedFilePath = path.join(docsDir, savedFileName);
+      fs.writeFileSync(savedFilePath, fileBuffer);
+
+      const data = readData(req, url);
+      data.businessDocuments = data.businessDocuments || [];
+      const docRecord = {
+        id: docId,
+        businessId: null,
+        ownerPhone: session.phone,
+        docType: text(url.searchParams.get('docType') || 'license'),
+        fileName: filename,
+        filePath: savedFilePath,
+        mimeType,
+        fileSize: fileBuffer.length,
+        status: 'uploaded',
+        createdAt: new Date().toISOString()
+      };
+      data.businessDocuments.push(docRecord);
+      writeData(data, req, url);
+      return json(res, 201, { document: docRecord, documentId: docId, fileName: filename, status: 'uploaded' });
+    }
     if (req.method === 'POST' && url.pathname === '/api/businesses') {
       const input = await body(req); const businessInput = validateBusinessInput(input); const data = readData(req, url);
+      const existing = (data.businesses || []).find(b => b.name.toLowerCase() === businessInput.name.toLowerCase() && b.phone === businessInput.phone);
+      if (existing) {
+        return json(res, 409, { error: 'A business with this name and phone number already exists', businessId: existing.id });
+      }
+      const session = getLiveSession(req);
+      const isOwnerAuth = session && session.phone === businessInput.phone;
       const business = {
         id: crypto.randomUUID(),
         ...businessInput,
         status: 'pending',
         isVerified: false,
         isFeatured: false,
-        ownerClaimed: false,
-        ownerVerifiedAt: null,
+        ownerClaimed: isOwnerAuth,
+        ownerPhone: isOwnerAuth ? session.phone : (businessInput.phone || ''),
+        ownerVerifiedAt: isOwnerAuth ? new Date().toISOString() : null,
         createdAt: new Date().toISOString()
       };
       data.businesses.push(business); writeData(data, req, url); return json(res, 201, { business });
@@ -1299,6 +1554,163 @@ const server = http.createServer(async (req, res) => {
       setSessionCookie(res, accessToken, SESSION_OWNER_TTL_MS);
       return json(res, 200, { ok: true, business: { id: business.id, ownerClaimed: true, ownerVerifiedAt: business.ownerVerifiedAt }, role: 'owner' }, req);
     }
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/profile$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      if (input.website !== undefined) business.website = text(input.website);
+      if (input.socialLinks !== undefined) business.socialLinks = typeof input.socialLinks === 'object' ? input.socialLinks : {};
+      if (input.logoUrl !== undefined) business.logoUrl = text(input.logoUrl);
+      if (input.coverUrl !== undefined) business.coverUrl = text(input.coverUrl);
+
+      let score = 20;
+      if (business.description) score += 15;
+      if (business.logoUrl) score += 15;
+      if (business.coverUrl) score += 15;
+      if (business.website || Object.keys(business.socialLinks || {}).length > 0) score += 15;
+      if (business.operatingHours && Object.keys(business.operatingHours).length > 0) score += 20;
+      business.profileCompletionScore = Math.min(100, score);
+      business.updatedAt = new Date().toISOString();
+
+      writeData(data, req, url);
+      return json(res, 200, { business });
+    }
+
+    if (req.method === 'PUT' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/hours$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      if (input.operatingHours !== undefined) business.operatingHours = input.operatingHours;
+      if (input.holidays !== undefined) business.holidays = Array.isArray(input.holidays) ? input.holidays : [];
+      business.updatedAt = new Date().toISOString();
+
+      writeData(data, req, url);
+      return json(res, 200, { business });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/branches$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      data.branches = data.branches || [];
+      const branches = data.branches.filter(b => b.parentBusinessId === id);
+      return json(res, 200, { parentBusinessId: id, branches });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/branches$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      let branchInput;
+      try { branchInput = validateBusinessInput(input); } catch (err) { return json(res, err.statusCode || 400, { error: err.message }); }
+
+      const branch = {
+        id: crypto.randomUUID(),
+        parentBusinessId: id,
+        ownerPhone: session.phone,
+        name: branchInput.name,
+        address: branchInput.address,
+        area: branchInput.area,
+        city: branchInput.city,
+        state: branchInput.state,
+        phone: branchInput.phone,
+        whatsapp: branchInput.whatsapp || '',
+        isActive: true,
+        operatingHours: business.operatingHours || {},
+        createdAt: new Date().toISOString()
+      };
+
+      data.branches = data.branches || [];
+      data.branches.push(branch);
+      writeData(data, req, url);
+      return json(res, 201, { branch });
+    }
+
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/admin\/documents\/[^\/]+\/review$/)) {
+      if (!requireAdmin(req, res)) return;
+      const parts = url.pathname.split('/');
+      const docId = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      data.businessDocuments = data.businessDocuments || [];
+      const doc = data.businessDocuments.find(d => d.id === docId);
+      if (!doc) return json(res, 404, { error: 'Document not found' });
+
+      const newStatus = text(input.status);
+      if (!['verified', 'rejected', 'resubmission', 'under_review'].includes(newStatus)) {
+        return json(res, 400, { error: 'Invalid document status' });
+      }
+      doc.status = newStatus;
+      doc.reviewNote = text(input.reviewNote || '');
+      writeData(data, req, url);
+      return json(res, 200, { document: doc });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/completion$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      let score = 20;
+      const missing = [];
+      if (business.description) score += 15; else missing.push('Business description');
+      if (business.logoUrl) score += 15; else missing.push('Logo image');
+      if (business.coverUrl) score += 15; else missing.push('Cover image');
+      if (business.website || Object.keys(business.socialLinks || {}).length > 0) score += 15; else missing.push('Website or social links');
+      if (business.operatingHours && Object.keys(business.operatingHours).length > 0) score += 20; else missing.push('Operating hours');
+
+      return json(res, 200, { completionScore: Math.min(100, score), missingFields: missing });
+    }
+
+    if (req.method === 'PUT' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/notifications$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      if (input.notificationPrefs !== undefined) {
+        business.notificationPrefs = {
+          whatsapp: Boolean(input.notificationPrefs.whatsapp),
+          sms: Boolean(input.notificationPrefs.sms),
+          email: Boolean(input.notificationPrefs.email)
+        };
+      }
+      business.updatedAt = new Date().toISOString();
+      writeData(data, req, url);
+      return json(res, 200, { business });
+    }
+
     if (req.method === 'PATCH' && url.pathname.startsWith('/api/owner/businesses/')) {
       const session = requireOwner(req, res); if (!session) return;
       const id = url.pathname.split('/').pop();
