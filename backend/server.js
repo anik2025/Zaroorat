@@ -1600,7 +1600,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { business });
     }
 
-    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/branches$/)) {
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/warehouses$/)) {
       const session = requireOwner(req, res); if (!session) return;
       const parts = url.pathname.split('/');
       const id = parts[parts.length - 2];
@@ -1609,9 +1609,378 @@ const server = http.createServer(async (req, res) => {
       if (!business) return json(res, 404, { error: 'Business not found' });
       if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
 
-      data.branches = data.branches || [];
-      const branches = data.branches.filter(b => b.parentBusinessId === id);
-      return json(res, 200, { parentBusinessId: id, branches });
+      data.warehouses = data.warehouses || [];
+      const warehouses = data.warehouses.filter(w => w.businessId === id);
+      return json(res, 200, { businessId: id, warehouses });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/warehouses$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      const name = text(input.name);
+      if (!name || name.length < 2 || name.length > 100) return json(res, 400, { error: 'Warehouse name must be 2 to 100 characters' });
+      const code = text(input.code || '') || '';
+      const address = text(input.address || '') || '';
+      const city = text(input.city || business.city) || '';
+      const state = text(input.state || business.state) || '';
+      const branchId = text(input.branchId || '') || '';
+
+      data.warehouses = data.warehouses || [];
+      const isDefault = input.isDefault || data.warehouses.filter(w => w.businessId === id).length === 0;
+
+      const warehouse = {
+        id: crypto.randomUUID(),
+        businessId: id,
+        branchId,
+        name,
+        code,
+        address,
+        city,
+        state,
+        isActive: true,
+        isDefault: Boolean(isDefault),
+        createdAt: new Date().toISOString()
+      };
+
+      data.warehouses.push(warehouse);
+      writeData(data, req, url);
+      return json(res, 201, { warehouse });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/warehouses\/[^\/]+\/locations$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const warehouseId = parts[parts.length - 2];
+      const data = readData(req, url);
+      const warehouse = (data.warehouses || []).find(w => w.id === warehouseId);
+      if (!warehouse) return json(res, 404, { error: 'Warehouse not found' });
+      const business = (data.businesses || []).find(b => b.id === warehouse.businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      data.warehouseLocations = data.warehouseLocations || [];
+      const locations = data.warehouseLocations.filter(l => l.warehouseId === warehouseId);
+      return json(res, 200, { warehouseId, locations });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/warehouses\/[^\/]+\/locations$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const warehouseId = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const warehouse = (data.warehouses || []).find(w => w.id === warehouseId);
+      if (!warehouse) return json(res, 404, { error: 'Warehouse not found' });
+      const business = (data.businesses || []).find(b => b.id === warehouse.businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      const name = text(input.name);
+      if (!name || name.length < 1 || name.length > 50) return json(res, 400, { error: 'Location name required (1-50 chars)' });
+
+      const location = {
+        id: crypto.randomUUID(),
+        warehouseId,
+        name,
+        zone: text(input.zone || '') || '',
+        aisle: text(input.aisle || '') || '',
+        rack: text(input.rack || '') || '',
+        shelf: text(input.shelf || '') || '',
+        bin: text(input.bin || '') || '',
+        isActive: true,
+        createdAt: new Date().toISOString()
+      };
+
+      data.warehouseLocations = data.warehouseLocations || [];
+      data.warehouseLocations.push(location);
+      writeData(data, req, url);
+      return json(res, 201, { location });
+    }
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/inventory$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      data.inventoryBalances = data.inventoryBalances || [];
+      const balances = data.inventoryBalances.filter(ib => ib.businessId === businessId);
+      return json(res, 200, { businessId, balances });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/inventory\/movements$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 3];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+      const movements = (data.inventoryMovements || []).filter(movement => movement.businessId === businessId);
+      return json(res, 200, { businessId, movements });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/inventory\/movements$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 3];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      const warehouseId = text(input.warehouseId);
+      const itemId = text(input.itemId);
+      const variantId = text(input.variantId || '') || '';
+      const movementType = text(input.movementType || 'ADJUSTMENT');
+      const quantity = Number(input.quantity);
+      const unitCost = Number(input.unitCost || 0);
+
+      if (!warehouseId || !itemId || !Number.isFinite(quantity)) {
+        return json(res, 400, { error: 'warehouseId, itemId, and quantity are required' });
+      }
+
+      if (!db || DB_BACKEND !== 'sqlite' || isDemoMode(req, url)) {
+        return json(res, 503, { error: 'Atomic inventory operations require the SQLite backend' });
+      }
+      const locationId = text(input.locationId || '') || '';
+      const warehouse = (data.warehouses || []).find(item => item.id === warehouseId && item.businessId === businessId);
+      if (!warehouse) return json(res, 403, { error: 'Warehouse does not belong to this business' });
+      if (!['PURCHASE', 'SALE', 'TRANSFER_OUT', 'TRANSFER_IN', 'ADJUSTMENT', 'RETURN_CUSTOMER', 'RETURN_SUPPLIER', 'INITIAL'].includes(movementType)) {
+        return json(res, 400, { error: 'Invalid movement type' });
+      }
+      const signedQuantity = ['SALE', 'TRANSFER_OUT', 'RETURN_SUPPLIER'].includes(movementType)
+        ? -Math.abs(quantity) : quantity;
+
+      const idempotencyKey = text(req.headers['idempotency-key'] || req.headers['x-idempotency-key'] || input.idempotencyKey);
+      if (idempotencyKey) {
+        const cached = dbAdapter.getIdempotencyRecord(db, businessId, idempotencyKey);
+        if (cached) return json(res, cached.statusCode, cached.body);
+      }
+
+      try {
+        const result = dbAdapter.recordInventoryMovementAtomic(db, {
+          businessId, warehouseId, itemId, variantId, locationId, movementType, quantity: signedQuantity,
+          uom: text(input.uom || 'piece') || 'piece', unitCost,
+          referenceType: text(input.referenceType || '') || '',
+          referenceId: text(input.referenceId || '') || '',
+          batchId: text(input.batchId || '') || '',
+          serialNumber: text(input.serialNumber || '') || '',
+          notes: text(input.notes || '') || '', createdBy: session.phone,
+          idempotencyKey
+        });
+        return json(res, result.statusCode, result.body);
+      } catch (err) {
+        if (err.message === 'Insufficient available inventory') return json(res, 409, { error: err.message });
+        throw err;
+      }
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/transfers$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      data.stockTransfers = data.stockTransfers || [];
+      const transfers = data.stockTransfers.filter(st => st.businessId === businessId);
+      return json(res, 200, { businessId, transfers });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/transfers$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      const sourceWarehouseId = text(input.sourceWarehouseId);
+      const destinationWarehouseId = text(input.destinationWarehouseId);
+      const items = Array.isArray(input.items) ? input.items : [];
+
+      if (!sourceWarehouseId || !destinationWarehouseId || !items.length) {
+        return json(res, 400, { error: 'Source warehouse, destination warehouse, and items are required' });
+      }
+      if (sourceWarehouseId === destinationWarehouseId) {
+        return json(res, 400, { error: 'Source and destination warehouses must be different' });
+      }
+      const srcWh = (data.warehouses || []).find(w => w.id === sourceWarehouseId && w.businessId === businessId);
+      const dstWh = (data.warehouses || []).find(w => w.id === destinationWarehouseId && w.businessId === businessId);
+      if (!srcWh || !dstWh) {
+        return json(res, 403, { error: 'Source and destination warehouses must belong to this business' });
+      }
+
+      const idempotencyKey = text(req.headers['idempotency-key'] || req.headers['x-idempotency-key'] || input.idempotencyKey);
+      if (idempotencyKey && db && DB_BACKEND === 'sqlite' && !isDemoMode(req, url)) {
+        const cached = dbAdapter.getIdempotencyRecord(db, businessId, idempotencyKey);
+        if (cached) return json(res, cached.statusCode, cached.body);
+      }
+
+      const transferId = crypto.randomUUID();
+      const transferNumber = `TRF-${Date.now().toString().slice(-6)}`;
+      const transfer = {
+        id: transferId,
+        businessId,
+        sourceWarehouseId,
+        destinationWarehouseId,
+        transferNumber,
+        status: 'dispatched',
+        notes: text(input.notes || ''),
+        dispatchedAt: new Date().toISOString(),
+        createdBy: session.phone,
+        createdAt: new Date().toISOString()
+      };
+
+      data.stockTransfers = data.stockTransfers || [];
+      data.stockTransfers.push(transfer);
+
+      data.stockTransferItems = data.stockTransferItems || [];
+      for (const item of items) {
+        const itemId = text(item.itemId);
+        const variantId = text(item.variantId || '') || '';
+        const qty = Number(item.quantity) || 0;
+        if (!itemId || qty <= 0) continue;
+
+        data.stockTransferItems.push({
+          id: crypto.randomUUID(),
+          transferId,
+          itemId,
+          variantId,
+          quantityDispatched: qty,
+          quantityReceived: 0,
+          quantityDamaged: 0,
+          uom: text(item.uom || 'piece')
+        });
+
+        data.inventoryBalances = data.inventoryBalances || [];
+        let srcBal = data.inventoryBalances.find(ib => ib.businessId === businessId && ib.warehouseId === sourceWarehouseId && ib.itemId === itemId && ib.variantId === variantId);
+        if (srcBal) {
+          srcBal.onHand = Math.max(0, srcBal.onHand - qty);
+          srcBal.available = srcBal.onHand - srcBal.reserved;
+          srcBal.updatedAt = new Date().toISOString();
+        }
+
+        data.inventoryMovements = data.inventoryMovements || [];
+        data.inventoryMovements.push({
+          id: crypto.randomUUID(),
+          businessId,
+          warehouseId: sourceWarehouseId,
+          itemId,
+          variantId,
+          movementType: 'TRANSFER_OUT',
+          quantity: -qty,
+          referenceType: 'TRANSFER',
+          referenceId: transferId,
+          notes: `Transfer out to ${destinationWarehouseId}`,
+          createdBy: session.phone,
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      writeData(data, req, url);
+      const transferResponse = { transfer };
+      if (idempotencyKey && db && DB_BACKEND === 'sqlite' && !isDemoMode(req, url)) {
+        dbAdapter.saveIdempotencyRecord(db, businessId, idempotencyKey, 201, transferResponse);
+      }
+      return json(res, 201, transferResponse);
+    }
+
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/transfers\/[^\/]+\/receive$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const transferId = parts[parts.length - 2];
+      const businessId = parts[parts.length - 4];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      data.stockTransfers = data.stockTransfers || [];
+      const transfer = data.stockTransfers.find(st => st.id === transferId && st.businessId === businessId);
+      if (!transfer) return json(res, 404, { error: 'Transfer not found' });
+      if (transfer.status === 'received' || transfer.status === 'cancelled') {
+        return json(res, 400, { error: `Transfer is already ${transfer.status}` });
+      }
+
+      const receivedItems = Array.isArray(input.items) ? input.items : [];
+      data.stockTransferItems = data.stockTransferItems || [];
+      const transferItems = data.stockTransferItems.filter(sti => sti.transferId === transferId);
+
+      let allFullyReceived = true;
+      for (const rItem of receivedItems) {
+        const itemId = text(rItem.itemId);
+        const variantId = text(rItem.variantId || '') || '';
+        const qtyReceived = Number(rItem.quantityReceived) || 0;
+        const qtyDamaged = Number(rItem.quantityDamaged) || 0;
+
+        const sti = transferItems.find(i => i.itemId === itemId && i.variantId === variantId);
+        if (!sti) continue;
+
+        sti.quantityReceived = qtyReceived;
+        sti.quantityDamaged = qtyDamaged;
+
+        if (qtyReceived + qtyDamaged < sti.quantityDispatched) {
+          allFullyReceived = false;
+        }
+
+        if (qtyReceived > 0) {
+          data.inventoryBalances = data.inventoryBalances || [];
+          let destBal = data.inventoryBalances.find(ib => ib.businessId === businessId && ib.warehouseId === transfer.destinationWarehouseId && ib.itemId === itemId && ib.variantId === variantId);
+          if (!destBal) {
+            destBal = {
+              id: crypto.randomUUID(),
+              businessId,
+              warehouseId: transfer.destinationWarehouseId,
+              itemId,
+              variantId,
+              onHand: 0,
+              reserved: 0,
+              available: 0,
+              updatedAt: new Date().toISOString()
+            };
+            data.inventoryBalances.push(destBal);
+          }
+          destBal.onHand += qtyReceived;
+          destBal.damaged = (destBal.damaged || 0) + qtyDamaged;
+          destBal.available = destBal.onHand - destBal.reserved;
+          destBal.updatedAt = new Date().toISOString();
+
+          data.inventoryMovements = data.inventoryMovements || [];
+          data.inventoryMovements.push({
+            id: crypto.randomUUID(),
+            businessId,
+            warehouseId: transfer.destinationWarehouseId,
+            itemId,
+            variantId,
+            movementType: 'TRANSFER_IN',
+            quantity: qtyReceived,
+            referenceType: 'TRANSFER',
+            referenceId: transferId,
+            notes: `Transfer in from ${transfer.sourceWarehouseId}`,
+            createdBy: session.phone,
+            createdAt: new Date().toISOString()
+          });
+        }
+      }
+
+      transfer.status = allFullyReceived ? 'received' : 'partial';
+      transfer.receivedAt = new Date().toISOString();
+      if (input.notes) transfer.notes += ` | Received: ${text(input.notes)}`;
+
+      writeData(data, req, url);
+      return json(res, 200, { transfer, items: transferItems });
     }
 
     if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/branches$/)) {

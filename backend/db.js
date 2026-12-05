@@ -26,6 +26,14 @@ function runMigrations(db) {
     filename TEXT PRIMARY KEY,
     applied_at TEXT NOT NULL
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS idempotency_records (
+    key TEXT NOT NULL,
+    business_id TEXT NOT NULL,
+    status_code INTEGER NOT NULL,
+    response_body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (business_id, key)
+  )`);
   const applied = new Set(
     db.prepare('SELECT filename FROM schema_migrations').all().map(r => r.filename)
   );
@@ -180,6 +188,224 @@ function readData(db) {
     createdAt: r.created_at
   }));
 
+  const warehouses = db.prepare('SELECT * FROM warehouses').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    branchId: r.branch_id || '',
+    name: r.name,
+    code: r.code || '',
+    address: r.address || '',
+    city: r.city || '',
+    state: r.state || '',
+    isActive: unbool(r.is_active),
+    isDefault: unbool(r.is_default),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at || undefined
+  }));
+
+  const warehouseLocations = db.prepare('SELECT * FROM warehouse_locations').all().map(r => ({
+    id: r.id,
+    warehouseId: r.warehouse_id,
+    name: r.name,
+    zone: r.zone || '',
+    aisle: r.aisle || '',
+    rack: r.rack || '',
+    shelf: r.shelf || '',
+    bin: r.bin || '',
+    isActive: unbool(r.is_active),
+    createdAt: r.created_at
+  }));
+
+  const inventoryBalances = db.prepare('SELECT * FROM inventory_balances').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    warehouseId: r.warehouse_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    locationId: r.location_id || '',
+    onHand: Number(r.on_hand) || 0,
+    reserved: Number(r.reserved) || 0,
+    available: Number(r.available) || 0,
+    incoming: Number(r.incoming) || 0,
+    inTransit: Number(r.in_transit) || 0,
+    damaged: Number(r.damaged) || 0,
+    quarantined: Number(r.quarantined) || 0,
+    minStock: Number(r.min_stock) || 0,
+    maxStock: Number(r.max_stock) || 0,
+    reorderPoint: Number(r.reorder_point) || 0,
+    safetyStock: Number(r.safety_stock) || 0,
+    updatedAt: r.updated_at
+  }));
+
+  const inventoryMovements = db.prepare('SELECT * FROM inventory_movements').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    warehouseId: r.warehouse_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    locationId: r.location_id || '',
+    movementType: r.movement_type,
+    quantity: Number(r.quantity) || 0,
+    uom: r.uom || 'piece',
+    unitCost: Number(r.unit_cost) || 0,
+    totalCost: Number(r.total_cost) || 0,
+    referenceType: r.reference_type || '',
+    referenceId: r.reference_id || '',
+    batchId: r.batch_id || '',
+    serialNumber: r.serial_number || '',
+    notes: r.notes || '',
+    createdBy: r.created_by || '',
+    createdAt: r.created_at
+  }));
+
+  const stockTransfers = db.prepare('SELECT * FROM stock_transfers').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    sourceWarehouseId: r.source_warehouse_id,
+    destinationWarehouseId: r.destination_warehouse_id,
+    transferNumber: r.transfer_number,
+    status: r.status || 'draft',
+    notes: r.notes || '',
+    dispatchedAt: r.dispatched_at || undefined,
+    receivedAt: r.received_at || undefined,
+    createdBy: r.created_by || '',
+    createdAt: r.created_at,
+    updatedAt: r.updated_at || undefined
+  }));
+
+  const stockTransferItems = db.prepare('SELECT * FROM stock_transfer_items').all().map(r => ({
+    id: r.id,
+    transferId: r.transfer_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    quantityDispatched: Number(r.quantity_dispatched) || 0,
+    quantityReceived: Number(r.quantity_received) || 0,
+    quantityDamaged: Number(r.quantity_damaged) || 0,
+    uom: r.uom || 'piece'
+  }));
+
+  const suppliers = db.prepare('SELECT * FROM suppliers').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    name: r.name,
+    contactPerson: r.contact_person || '',
+    phone: r.phone || '',
+    email: r.email || '',
+    address: r.address || '',
+    gstin: r.gstin || '',
+    createdAt: r.created_at
+  }));
+
+  const purchaseOrders = db.prepare('SELECT * FROM purchase_orders').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    supplierId: r.supplier_id,
+    warehouseId: r.warehouse_id,
+    poNumber: r.po_number,
+    status: r.status || 'draft',
+    totalAmount: Number(r.total_amount) || 0,
+    expectedDeliveryDate: r.expected_delivery_date || '',
+    notes: r.notes || '',
+    createdBy: r.created_by || '',
+    createdAt: r.created_at,
+    updatedAt: r.updated_at || undefined
+  }));
+
+  const purchaseOrderItems = db.prepare('SELECT * FROM purchase_order_items').all().map(r => ({
+    id: r.id,
+    poId: r.po_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    quantityOrdered: Number(r.quantity_ordered) || 0,
+    quantityReceived: Number(r.quantity_received) || 0,
+    unitPrice: Number(r.unit_price) || 0,
+    totalPrice: Number(r.total_price) || 0,
+    uom: r.uom || 'piece'
+  }));
+
+  const goodsReceipts = db.prepare('SELECT * FROM goods_receipts').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    poId: r.po_id || '',
+    warehouseId: r.warehouse_id,
+    grnNumber: r.grn_number,
+    challanNumber: r.challan_number || '',
+    receivedBy: r.received_by || '',
+    notes: r.notes || '',
+    createdAt: r.created_at
+  }));
+
+  const goodsReceiptItems = db.prepare('SELECT * FROM goods_receipt_items').all().map(r => ({
+    id: r.id,
+    grnId: r.grn_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    quantityAccepted: Number(r.quantity_accepted) || 0,
+    quantityRejected: Number(r.quantity_rejected) || 0,
+    unitCost: Number(r.unit_cost) || 0,
+    batchNumber: r.batch_number || '',
+    expiryDate: r.expiry_date || '',
+    uom: r.uom || 'piece'
+  }));
+
+  const inventoryBatches = db.prepare('SELECT * FROM inventory_batches').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    batchNumber: r.batch_number,
+    manufactureDate: r.manufacture_date || '',
+    expiryDate: r.expiry_date || '',
+    initialQuantity: Number(r.initial_quantity) || 0,
+    currentQuantity: Number(r.current_quantity) || 0,
+    createdAt: r.created_at
+  }));
+
+  const inventorySerials = db.prepare('SELECT * FROM inventory_serials').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    serialNumber: r.serial_number,
+    status: r.status || 'in_stock',
+    warehouseId: r.warehouse_id,
+    createdAt: r.created_at
+  }));
+
+  const stockAdjustments = db.prepare('SELECT * FROM stock_adjustments').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    warehouseId: r.warehouse_id,
+    adjustmentNumber: r.adjustment_number,
+    reason: r.reason,
+    status: r.status || 'approved',
+    notes: r.notes || '',
+    createdBy: r.created_by || '',
+    createdAt: r.created_at
+  }));
+
+  const stockCounts = db.prepare('SELECT * FROM stock_counts').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    warehouseId: r.warehouse_id,
+    countNumber: r.count_number,
+    status: r.status || 'in_progress',
+    notes: r.notes || '',
+    createdAt: r.created_at,
+    completedAt: r.completed_at || undefined
+  }));
+
+  const stockCountItems = db.prepare('SELECT * FROM stock_count_items').all().map(r => ({
+    id: r.id,
+    countId: r.count_id,
+    itemId: r.item_id,
+    variantId: r.variant_id || '',
+    systemQuantity: Number(r.system_quantity) || 0,
+    countedQuantity: Number(r.counted_quantity) || 0,
+    discrepancy: Number(r.discrepancy) || 0,
+    status: r.status || 'pending'
+  }));
+
   const branches = db.prepare('SELECT * FROM business_branches').all().map(r => ({
     id: r.id,
     parentBusinessId: r.parent_business_id,
@@ -196,7 +422,7 @@ function readData(db) {
     createdAt: r.created_at
   }));
 
-  return { businesses, enquiries, orders, reviews, subscriptions, catalog, onboardingDrafts, businessDocuments, branches };
+  return { businesses, enquiries, orders, reviews, subscriptions, catalog, onboardingDrafts, businessDocuments, branches, warehouses, warehouseLocations, inventoryBalances, inventoryMovements, stockTransfers, stockTransferItems, suppliers, purchaseOrders, purchaseOrderItems, goodsReceipts, goodsReceiptItems, inventoryBatches, inventorySerials, stockAdjustments, stockCounts, stockCountItems };
 }
 
 function rowToBusiness(r) {
@@ -295,6 +521,22 @@ function writeData(data, db) {
     (id, business_id, owner_phone, doc_type, file_name, file_path, mime_type, file_size, status, created_at)
     VALUES (?,?,?,?,?,?,?,?,?,?)`);
 
+  const upsertWarehouse = db.prepare(`INSERT OR REPLACE INTO warehouses
+    (id, business_id, branch_id, name, code, address, city, state, is_active, is_default, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+
+  const upsertWarehouseLocation = db.prepare(`INSERT OR REPLACE INTO warehouse_locations
+    (id, warehouse_id, name, zone, aisle, rack, shelf, bin, is_active, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?)`);
+
+  const upsertInventoryBalance = db.prepare(`INSERT OR REPLACE INTO inventory_balances
+    (id, business_id, warehouse_id, item_id, variant_id, location_id, on_hand, reserved, available, incoming, in_transit, damaged, quarantined, min_stock, max_stock, reorder_point, safety_stock, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+
+  const upsertInventoryMovement = db.prepare(`INSERT OR REPLACE INTO inventory_movements
+    (id, business_id, warehouse_id, item_id, variant_id, location_id, movement_type, quantity, uom, unit_cost, total_cost, reference_type, reference_id, batch_id, serial_number, notes, created_by, created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+
   db.exec('BEGIN');
   try {
     for (const b of (data.businesses || [])) {
@@ -324,6 +566,133 @@ function writeData(data, db) {
         br.area || '', br.city, br.state, br.phone, br.whatsapp || '',
         bool(br.isActive !== false), j(br.operatingHours || {}), br.createdAt
       );
+    }
+    for (const w of (data.warehouses || [])) {
+      upsertWarehouse.run(
+        w.id, w.businessId, w.branchId || '', w.name, w.code || '',
+        w.address || '', w.city || '', w.state || '',
+        bool(w.isActive !== false), bool(w.isDefault),
+        w.createdAt, w.updatedAt || null
+      );
+    }
+    for (const l of (data.warehouseLocations || [])) {
+      upsertWarehouseLocation.run(
+        l.id, l.warehouseId, l.name, l.zone || '', l.aisle || '',
+        l.rack || '', l.shelf || '', l.bin || '',
+        bool(l.isActive !== false), l.createdAt
+      );
+    }
+    for (const ib of (data.inventoryBalances || [])) {
+      upsertInventoryBalance.run(
+        ib.id, ib.businessId, ib.warehouseId, ib.itemId, ib.variantId || '', ib.locationId || '',
+        ib.onHand || 0, ib.reserved || 0, ib.available || 0, ib.incoming || 0, ib.inTransit || 0,
+        ib.damaged || 0, ib.quarantined || 0, ib.minStock || 0, ib.maxStock || 0, ib.reorderPoint || 0, ib.safetyStock || 0,
+        ib.updatedAt || new Date().toISOString()
+      );
+    }
+    for (const im of (data.inventoryMovements || [])) {
+      upsertInventoryMovement.run(
+        im.id, im.businessId, im.warehouseId, im.itemId, im.variantId || '', im.locationId || '',
+        im.movementType, im.quantity || 0, im.uom || 'piece', im.unitCost || 0, im.totalCost || 0,
+        im.referenceType || '', im.referenceId || '', im.batchId || '', im.serialNumber || '',
+        im.notes || '', im.createdBy || '', im.createdAt
+      );
+    }
+
+    const upsertStockTransfer = db.prepare(`INSERT OR REPLACE INTO stock_transfers
+      (id, business_id, source_warehouse_id, destination_warehouse_id, transfer_number, status, notes, dispatched_at, received_at, created_by, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+
+    const upsertStockTransferItem = db.prepare(`INSERT OR REPLACE INTO stock_transfer_items
+      (id, transfer_id, item_id, variant_id, quantity_dispatched, quantity_received, quantity_damaged, uom)
+      VALUES (?,?,?,?,?,?,?,?)`);
+
+    for (const st of (data.stockTransfers || [])) {
+      upsertStockTransfer.run(
+        st.id, st.businessId, st.sourceWarehouseId, st.destinationWarehouseId, st.transferNumber,
+        st.status || 'draft', st.notes || '', st.dispatchedAt || null, st.receivedAt || null,
+        st.createdBy || '', st.createdAt, st.updatedAt || null
+      );
+    }
+    for (const sti of (data.stockTransferItems || [])) {
+      upsertStockTransferItem.run(
+        sti.id, sti.transferId, sti.itemId, sti.variantId || '',
+        sti.quantityDispatched || 0, sti.quantityReceived || 0, sti.quantityDamaged || 0, sti.uom || 'piece'
+      );
+    }
+
+    const upsertSupplier = db.prepare(`INSERT OR REPLACE INTO suppliers
+      (id, business_id, name, contact_person, phone, email, address, gstin, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`);
+
+    const upsertPO = db.prepare(`INSERT OR REPLACE INTO purchase_orders
+      (id, business_id, supplier_id, warehouse_id, po_number, status, total_amount, expected_delivery_date, notes, created_by, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+
+    const upsertPOItem = db.prepare(`INSERT OR REPLACE INTO purchase_order_items
+      (id, po_id, item_id, variant_id, quantity_ordered, quantity_received, unit_price, total_price, uom)
+      VALUES (?,?,?,?,?,?,?,?,?)`);
+
+    const upsertGRN = db.prepare(`INSERT OR REPLACE INTO goods_receipts
+      (id, business_id, po_id, warehouse_id, grn_number, challan_number, received_by, notes, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`);
+
+    const upsertGRNItem = db.prepare(`INSERT OR REPLACE INTO goods_receipt_items
+      (id, grn_id, item_id, variant_id, quantity_accepted, quantity_rejected, unit_cost, batch_number, expiry_date, uom)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`);
+
+    for (const sup of (data.suppliers || [])) {
+      upsertSupplier.run(sup.id, sup.businessId, sup.name, sup.contactPerson || '', sup.phone || '', sup.email || '', sup.address || '', sup.gstin || '', sup.createdAt);
+    }
+    for (const po of (data.purchaseOrders || [])) {
+      upsertPO.run(po.id, po.businessId, po.supplierId, po.warehouseId, po.poNumber, po.status || 'draft', po.totalAmount || 0, po.expectedDeliveryDate || '', po.notes || '', po.createdBy || '', po.createdAt, po.updatedAt || null);
+    }
+    for (const poi of (data.purchaseOrderItems || [])) {
+      upsertPOItem.run(poi.id, poi.poId, poi.itemId, poi.variantId || '', poi.quantityOrdered || 0, poi.quantityReceived || 0, poi.unitPrice || 0, poi.totalPrice || 0, poi.uom || 'piece');
+    }
+    for (const grn of (data.goodsReceipts || [])) {
+      upsertGRN.run(grn.id, grn.businessId, grn.poId || '', grn.warehouseId, grn.grnNumber, grn.challanNumber || '', grn.receivedBy || '', grn.notes || '', grn.createdAt);
+    }
+    for (const gi of (data.goodsReceiptItems || [])) {
+      upsertGRNItem.run(gi.id, gi.grnId, gi.itemId, gi.variantId || '', gi.quantityAccepted || 0, gi.quantityRejected || 0, gi.unitCost || 0, gi.batchNumber || '', gi.expiryDate || '', gi.uom || 'piece');
+    }
+
+    const upsertBatch = db.prepare(`INSERT OR REPLACE INTO inventory_batches
+      (id, business_id, item_id, variant_id, batch_number, manufacture_date, expiry_date, initial_quantity, current_quantity, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`);
+    const upsertSerial = db.prepare(`INSERT OR REPLACE INTO inventory_serials
+      (id, business_id, item_id, variant_id, serial_number, status, warehouse_id, created_at)
+      VALUES (?,?,?,?,?,?,?,?)`);
+    const upsertAdjustment = db.prepare(`INSERT OR REPLACE INTO stock_adjustments
+      (id, business_id, warehouse_id, adjustment_number, reason, status, notes, created_by, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`);
+    const upsertCount = db.prepare(`INSERT OR REPLACE INTO stock_counts
+      (id, business_id, warehouse_id, count_number, status, notes, created_at, completed_at)
+      VALUES (?,?,?,?,?,?,?,?)`);
+    const upsertCountItem = db.prepare(`INSERT OR REPLACE INTO stock_count_items
+      (id, count_id, item_id, variant_id, system_quantity, counted_quantity, discrepancy, status)
+      VALUES (?,?,?,?,?,?,?,?)`);
+
+    for (const batch of (data.inventoryBatches || [])) {
+      upsertBatch.run(batch.id, batch.businessId, batch.itemId, batch.variantId || '', batch.batchNumber,
+        batch.manufactureDate || '', batch.expiryDate || '', batch.initialQuantity || 0,
+        batch.currentQuantity || 0, batch.createdAt);
+    }
+    for (const serial of (data.inventorySerials || [])) {
+      upsertSerial.run(serial.id, serial.businessId, serial.itemId, serial.variantId || '', serial.serialNumber,
+        serial.status || 'in_stock', serial.warehouseId, serial.createdAt);
+    }
+    for (const adjustment of (data.stockAdjustments || [])) {
+      upsertAdjustment.run(adjustment.id, adjustment.businessId, adjustment.warehouseId, adjustment.adjustmentNumber,
+        adjustment.reason, adjustment.status || 'approved', adjustment.notes || '', adjustment.createdBy || '', adjustment.createdAt);
+    }
+    for (const count of (data.stockCounts || [])) {
+      upsertCount.run(count.id, count.businessId, count.warehouseId, count.countNumber, count.status || 'in_progress',
+        count.notes || '', count.createdAt, count.completedAt || null);
+    }
+    for (const item of (data.stockCountItems || [])) {
+      upsertCountItem.run(item.id, item.countId, item.itemId, item.variantId || '', item.systemQuantity || 0,
+        item.countedQuantity || 0, item.discrepancy || 0, item.status || 'pending');
     }
     for (const e of (data.enquiries || [])) {
       upsertEnquiry.run(e.id, e.businessId, e.customerName, e.customerPhone,
@@ -432,4 +801,132 @@ function writeSessions(db, sessionsMap, otpsMap) {
   }
 }
 
-module.exports = { initDb, readData, writeData, readSessions, writeSessions };
+function getIdempotencyRecord(db, businessId, key) {
+  if (!db || !key || !businessId) return null;
+  const r = db.prepare('SELECT status_code, response_body FROM idempotency_records WHERE business_id = ? AND key = ?')
+    .get(businessId, key);
+  if (!r) return null;
+  try { return { statusCode: r.status_code, body: JSON.parse(r.response_body) }; } catch { return null; }
+}
+
+function saveIdempotencyRecord(db, businessId, key, statusCode, body) {
+  if (!db || !key || !businessId) return;
+  const now = new Date().toISOString();
+  db.prepare(`INSERT OR REPLACE INTO idempotency_records
+    (key, business_id, status_code, response_body, created_at)
+    VALUES (?, ?, ?, ?, ?)`)
+    .run(key, businessId, statusCode, JSON.stringify(body), now);
+}
+
+// Atomically apply one inventory movement and its ledger entry. This deliberately
+// bypasses the full-state readData/writeData path so concurrent requests cannot
+// overwrite each other's balances.
+function recordInventoryMovementAtomic(db, input) {
+  const now = input.createdAt || new Date().toISOString();
+  const locationId = input.locationId || '';
+  const quantity = Number(input.quantity);
+  if (!Number.isFinite(quantity) || quantity === 0) throw new Error('Inventory quantity must be a non-zero number');
+
+  const balanceId = input.balanceId || require('node:crypto').randomUUID();
+  const movementId = input.movementId || require('node:crypto').randomUUID();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (input.idempotencyKey) {
+      const existing = db.prepare('SELECT status_code, response_body FROM idempotency_records WHERE business_id = ? AND key = ?')
+        .get(input.businessId, input.idempotencyKey);
+      if (existing) {
+        db.exec('COMMIT');
+        return { cached: true, statusCode: existing.status_code, body: JSON.parse(existing.response_body) };
+      }
+    }
+
+    db.prepare(`INSERT OR IGNORE INTO inventory_balances
+      (id, business_id, warehouse_id, item_id, variant_id, location_id, on_hand, reserved, available,
+       incoming, in_transit, damaged, quarantined, min_stock, max_stock, reorder_point, safety_stock, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?)`)
+      .run(balanceId, input.businessId, input.warehouseId, input.itemId, input.variantId || '', locationId, now);
+
+    const update = db.prepare(`UPDATE inventory_balances
+      SET on_hand = on_hand + ?,
+          available = on_hand + ? - reserved,
+          updated_at = ?
+      WHERE business_id = ? AND warehouse_id = ? AND item_id = ? AND variant_id = ? AND location_id = ?
+        AND on_hand + ? >= reserved`)
+      .run(quantity, quantity, now, input.businessId, input.warehouseId, input.itemId, input.variantId || '', locationId, quantity);
+    if (update.changes !== 1) throw new Error('Insufficient available inventory');
+
+    db.prepare(`INSERT INTO inventory_movements
+      (id, business_id, warehouse_id, item_id, variant_id, location_id, movement_type, quantity, uom,
+       unit_cost, total_cost, reference_type, reference_id, batch_id, serial_number, notes, created_by, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(movementId, input.businessId, input.warehouseId, input.itemId, input.variantId || '', locationId,
+        input.movementType, quantity, input.uom || 'piece', Number(input.unitCost) || 0,
+        Number(input.totalCost ?? quantity * (Number(input.unitCost) || 0)), input.referenceType || '',
+        input.referenceId || '', input.batchId || '', input.serialNumber || '', input.notes || '', input.createdBy || '', now);
+
+    const balanceRow = db.prepare(`SELECT * FROM inventory_balances
+      WHERE business_id = ? AND warehouse_id = ? AND item_id = ? AND variant_id = ? AND location_id = ?`)
+      .get(input.businessId, input.warehouseId, input.itemId, input.variantId || '', locationId);
+
+    const formattedBalance = {
+      id: balanceRow.id,
+      businessId: balanceRow.business_id,
+      warehouseId: balanceRow.warehouse_id,
+      itemId: balanceRow.item_id,
+      variantId: balanceRow.variant_id || '',
+      locationId: balanceRow.location_id || '',
+      onHand: Number(balanceRow.on_hand),
+      reserved: Number(balanceRow.reserved),
+      available: Number(balanceRow.available),
+      incoming: Number(balanceRow.incoming),
+      inTransit: Number(balanceRow.in_transit),
+      damaged: Number(balanceRow.damaged),
+      quarantined: Number(balanceRow.quarantined),
+      minStock: Number(balanceRow.min_stock),
+      maxStock: Number(balanceRow.max_stock),
+      reorderPoint: Number(balanceRow.reorder_point),
+      safetyStock: Number(balanceRow.safety_stock),
+      updatedAt: balanceRow.updated_at
+    };
+
+    const uom = input.uom || 'piece';
+    const unitCostNum = Number(input.unitCost) || 0;
+    const totalCostNum = Number(input.totalCost ?? quantity * unitCostNum);
+    const formattedMovement = {
+      id: movementId,
+      businessId: input.businessId,
+      warehouseId: input.warehouseId,
+      itemId: input.itemId,
+      variantId: input.variantId || '',
+      locationId,
+      movementType: input.movementType,
+      quantity,
+      uom,
+      unitCost: unitCostNum,
+      totalCost: totalCostNum,
+      referenceType: input.referenceType || '',
+      referenceId: input.referenceId || '',
+      batchId: input.batchId || '',
+      serialNumber: input.serialNumber || '',
+      notes: input.notes || '',
+      createdBy: input.createdBy || '',
+      createdAt: now
+    };
+
+    const payload = { movement: formattedMovement, balance: formattedBalance };
+    if (input.idempotencyKey) {
+      db.prepare(`INSERT OR REPLACE INTO idempotency_records
+        (key, business_id, status_code, response_body, created_at)
+        VALUES (?, ?, ?, ?, ?)`)
+        .run(input.idempotencyKey, input.businessId, 201, JSON.stringify(payload), now);
+    }
+
+    db.exec('COMMIT');
+    return { cached: false, statusCode: 201, body: payload, balance: balanceRow, movementId };
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw err;
+  }
+}
+
+module.exports = { initDb, readData, writeData, readSessions, writeSessions, recordInventoryMovementAtomic, getIdempotencyRecord, saveIdempotencyRecord };
