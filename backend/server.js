@@ -974,7 +974,30 @@ const server = http.createServer(async (req, res) => {
       const input = await body(req); const data = readData(req, url); data.enquiries = data.enquiries || [];
       const enquiryInput = validateEnquiryInput(input, data);
       const enquiry = { id: crypto.randomUUID(), ...enquiryInput, status: 'new', createdAt: new Date().toISOString() };
-      data.enquiries.push(enquiry); writeData(data, req, url); return json(res, 201, { enquiry });
+      data.enquiries.push(enquiry);
+
+      // Also automatically upsert customer profile so CRM & Customer 360 have the customer profile record
+      data.customerProfiles = data.customerProfiles || [];
+      if (!data.customerProfiles.some(p => p.phone === enquiryInput.customerPhone && p.businessId === enquiryInput.businessId)) {
+        data.customerProfiles.push({
+          phone: enquiryInput.customerPhone,
+          businessId: enquiryInput.businessId,
+          name: enquiryInput.customerName,
+          email: '',
+          tags: [],
+          preferences: {},
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      // B5 CRM integration: auto-create pipeline item if business exists and is approved
+      const business = (data.businesses || []).find(b => b.id === enquiryInput.businessId);
+      if (business && business.status === 'approved') {
+        data.crmPipeline = data.crmPipeline || [];
+        data.crmPipeline.push({ enquiryId: enquiry.id, businessId: enquiryInput.businessId, stage: 'new', priority: 'medium', dealValue: 0, updatedAt: new Date().toISOString() });
+      }
+
+      writeData(data, req, url); return json(res, 201, { enquiry });
     }
     if (req.method === 'PATCH' && url.pathname.startsWith('/api/enquiries/')) {
       if (!requireAdmin(req, res)) return;
@@ -2080,7 +2103,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { business });
     }
 
-    if (req.method === 'PATCH' && url.pathname.startsWith('/api/owner/businesses/')) {
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/owner\/businesses\/[0-9a-fA-F-]+\/?$/)) {
       const session = requireOwner(req, res); if (!session) return;
       const id = url.pathname.split('/').pop();
       const input = await body(req);
@@ -2138,6 +2161,138 @@ const server = http.createServer(async (req, res) => {
       if (typeof input.isFeatured === 'boolean') business.isFeatured = input.isFeatured;
       business.updatedAt = new Date().toISOString(); writeData(data, req, url); return json(res, 200, { business });
     }
+    // B5 CRM, Customer 360, Staff & Appointments
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/crm\/pipeline$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 3];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      data.crmPipeline = data.crmPipeline || [];
+      const pipeline = data.crmPipeline.filter(p => p.businessId === businessId);
+      return json(res, 200, { pipeline });
+    }
+
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/crm\/pipeline\/[^\/]+$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const enquiryId = parts[parts.length - 1];
+      const businessId = parts[parts.length - 4];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business) {
+        return json(res, 404, { error: 'Business not found' });
+      }
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      data.crmPipeline = data.crmPipeline || [];
+      let pipelineItem = data.crmPipeline.find(p => p.enquiryId === enquiryId && p.businessId === businessId);
+      if (!pipelineItem) {
+        pipelineItem = { enquiryId, businessId, stage: 'new', priority: 'medium', dealValue: 0, updatedAt: new Date().toISOString() };
+        data.crmPipeline.push(pipelineItem);
+      }
+
+      Object.assign(pipelineItem, {
+        stage: input.stage || pipelineItem.stage,
+        priority: input.priority || pipelineItem.priority,
+        dealValue: Number(input.dealValue) ?? pipelineItem.dealValue,
+        expectedCloseDate: input.expectedCloseDate ?? pipelineItem.expectedCloseDate,
+        lostReason: input.lostReason ?? pipelineItem.lostReason,
+        assignedStaffId: input.assignedStaffId ?? pipelineItem.assignedStaffId,
+        updatedAt: new Date().toISOString()
+      });
+      writeData(data, req, url);
+      return json(res, 200, { pipelineItem });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/customers\/[^\/]+$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const phone = parts[parts.length - 1];
+      const businessId = parts[parts.length - 3];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      const profile = (data.customerProfiles || []).find(p => p.phone === phone && p.businessId === businessId);
+      const enquiries = (data.enquiries || []).filter(e => e.businessId === businessId && e.customerPhone === phone);
+      const orders = (data.orders || []).filter(o => o.businessId === businessId && o.customerPhone === phone);
+      const appointments = (data.appointments || []).filter(a => a.businessId === businessId && a.customerPhone === phone);
+      const notes = (data.customerNotes || []).filter(n => n.businessId === businessId && n.customerPhone === phone);
+
+      return json(res, 200, { profile, enquiries, orders, appointments, notes });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/crm\/notes$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 3];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      const note = {
+        id: crypto.randomUUID(),
+        businessId,
+        customerPhone: input.customerPhone,
+        note: input.note,
+        createdBy: session.phone,
+        createdAt: new Date().toISOString()
+      };
+      data.customerNotes = data.customerNotes || [];
+      data.customerNotes.push(note);
+      writeData(data, req, url);
+      return json(res, 201, { note });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/staff$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      data.staffProfiles = data.staffProfiles || [];
+      const staff = data.staffProfiles.filter(s => s.businessId === businessId);
+      return json(res, 200, { staff });
+    }
+
+    if (req.method === 'POST' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/appointments$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const businessId = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+
+      if (!db || DB_BACKEND !== 'sqlite') {
+        return json(res, 503, { error: 'Atomic appointments require SQLite' });
+      }
+
+      try {
+        const appointment = dbAdapter.recordAppointmentAtomic(db, {
+          businessId,
+          customerPhone: input.customerPhone,
+          serviceId: input.serviceId,
+          staffId: input.staffId,
+          slotTime: input.slotTime,
+          durationMinutes: input.durationMinutes,
+          bufferMinutes: input.bufferMinutes,
+          status: 'requested',
+          notes: input.notes
+        });
+        return json(res, 201, { appointment });
+      } catch (err) {
+        return json(res, 400, { error: err.message });
+      }
+    }
+
     // Static file serving is restricted to public portal directories only.
     if (req.method === 'GET') {
       // Serve uploaded images from /uploads/

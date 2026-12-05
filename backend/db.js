@@ -406,6 +406,95 @@ function readData(db) {
     status: r.status || 'pending'
   }));
 
+  const customerProfiles = db.prepare('SELECT * FROM customer_profiles').all().map(r => ({
+    phone: r.phone,
+    businessId: r.business_id,
+    name: r.name,
+    email: r.email,
+    tags: p(r.tags) || [],
+    preferences: p(r.preferences) || {},
+    createdAt: r.created_at
+  }));
+
+  const crmPipeline = db.prepare('SELECT * FROM crm_pipeline').all().map(r => ({
+    enquiryId: r.enquiry_id,
+    businessId: r.business_id,
+    stage: r.stage,
+    priority: r.priority,
+    dealValue: r.deal_value,
+    expectedCloseDate: r.expected_close_date || undefined,
+    lostReason: r.lost_reason || undefined,
+    assignedStaffId: r.assigned_staff_id || undefined,
+    updatedAt: r.updated_at
+  }));
+
+  const customerNotes = db.prepare('SELECT * FROM customer_notes').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    customerPhone: r.customer_phone,
+    note: r.note,
+    createdBy: r.created_by,
+    createdAt: r.created_at
+  }));
+
+  const followUps = db.prepare('SELECT * FROM follow_ups').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    enquiryId: r.enquiry_id || undefined,
+    title: r.title,
+    dueAt: r.due_at,
+    status: r.status,
+    createdAt: r.created_at
+  }));
+
+  const staffProfiles = db.prepare('SELECT * FROM staff_profiles').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    name: r.name,
+    phone: r.phone,
+    email: r.email,
+    role: r.role,
+    permissions: p(r.permissions) || [],
+    workingHours: p(r.working_hours) || {},
+    createdAt: r.created_at
+  }));
+
+  const staffLeaves = db.prepare('SELECT * FROM staff_leaves').all().map(r => ({
+    id: r.id,
+    staffId: r.staff_id,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    reason: r.reason || undefined
+  }));
+
+  const appointments = db.prepare('SELECT * FROM appointments').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    customerPhone: r.customer_phone,
+    serviceId: r.service_id || undefined,
+    staffId: r.staff_id || undefined,
+    slotTime: r.slot_time,
+    durationMinutes: r.duration_minutes,
+    bufferMinutes: r.buffer_minutes,
+    status: r.status,
+    notes: r.notes || undefined,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at || undefined
+  }));
+
+  const notificationOutbox = db.prepare('SELECT * FROM notification_outbox').all().map(r => ({
+    id: r.id,
+    businessId: r.business_id,
+    channel: r.channel,
+    recipient: r.recipient,
+    payload: p(r.payload) || {},
+    status: r.status,
+    attempts: r.attempts,
+    lastError: r.last_error || undefined,
+    createdAt: r.created_at,
+    sentAt: r.sent_at || undefined
+  }));
+
   const branches = db.prepare('SELECT * FROM business_branches').all().map(r => ({
     id: r.id,
     parentBusinessId: r.parent_business_id,
@@ -422,7 +511,7 @@ function readData(db) {
     createdAt: r.created_at
   }));
 
-  return { businesses, enquiries, orders, reviews, subscriptions, catalog, onboardingDrafts, businessDocuments, branches, warehouses, warehouseLocations, inventoryBalances, inventoryMovements, stockTransfers, stockTransferItems, suppliers, purchaseOrders, purchaseOrderItems, goodsReceipts, goodsReceiptItems, inventoryBatches, inventorySerials, stockAdjustments, stockCounts, stockCountItems };
+  return { businesses, enquiries, orders, reviews, subscriptions, catalog, onboardingDrafts, businessDocuments, branches, warehouses, warehouseLocations, inventoryBalances, inventoryMovements, stockTransfers, stockTransferItems, suppliers, purchaseOrders, purchaseOrderItems, goodsReceipts, goodsReceiptItems, inventoryBatches, inventorySerials, stockAdjustments, stockCounts, stockCountItems, customerProfiles, crmPipeline, customerNotes, followUps, staffProfiles, staffLeaves, appointments, notificationOutbox };
 }
 
 function rowToBusiness(r) {
@@ -694,9 +783,44 @@ function writeData(data, db) {
       upsertCountItem.run(item.id, item.countId, item.itemId, item.variantId || '', item.systemQuantity || 0,
         item.countedQuantity || 0, item.discrepancy || 0, item.status || 'pending');
     }
+
+    const upsertCustomerProfile = db.prepare(`INSERT OR REPLACE INTO customer_profiles
+      (phone, business_id, name, email, tags, preferences, created_at)
+      VALUES (?,?,?,?,?,?,?)`);
+    const upsertCrmPipeline = db.prepare(`INSERT OR REPLACE INTO crm_pipeline
+      (enquiry_id, business_id, stage, priority, deal_value, expected_close_date, lost_reason, assigned_staff_id, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`);
+    const upsertCustomerNote = db.prepare(`INSERT OR REPLACE INTO customer_notes
+      (id, business_id, customer_phone, note, created_by, created_at)
+      VALUES (?,?,?,?,?,?)`);
+    const upsertFollowUp = db.prepare(`INSERT OR REPLACE INTO follow_ups
+      (id, business_id, enquiry_id, title, due_at, status, created_at)
+      VALUES (?,?,?,?,?,?,?)`);
+    const upsertStaffProfile = db.prepare(`INSERT OR REPLACE INTO staff_profiles
+      (id, business_id, name, phone, email, role, permissions, working_hours, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`);
+    const upsertStaffLeave = db.prepare(`INSERT OR REPLACE INTO staff_leaves
+      (id, staff_id, start_date, end_date, reason)
+      VALUES (?,?,?,?,?)`);
+    const upsertAppointment = db.prepare(`INSERT OR REPLACE INTO appointments
+      (id, business_id, customer_phone, service_id, staff_id, slot_time, duration_minutes, buffer_minutes, status, notes, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const upsertNotificationOutbox = db.prepare(`INSERT OR REPLACE INTO notification_outbox
+      (id, business_id, channel, recipient, payload, status, attempts, last_error, created_at, sent_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`);
+
     for (const e of (data.enquiries || [])) {
       upsertEnquiry.run(e.id, e.businessId, e.customerName, e.customerPhone,
         e.message, e.status, e.createdAt, e.updatedAt || null);
+    }
+    for (const cp of (data.customerProfiles || [])) {
+      upsertCustomerProfile.run(cp.phone, cp.businessId, cp.name, cp.email || '', j(cp.tags || []), j(cp.preferences || {}), cp.createdAt);
+    }
+    for (const cp of (data.crmPipeline || [])) {
+      upsertCrmPipeline.run(cp.enquiryId, cp.businessId, cp.stage || 'new', cp.priority || 'medium', cp.dealValue || 0, cp.expectedCloseDate || null, cp.lostReason || '', cp.assignedStaffId || '', cp.updatedAt);
+    }
+    for (const cn of (data.customerNotes || [])) {
+      upsertCustomerNote.run(cn.id, cn.businessId, cn.customerPhone, cn.note, cn.createdBy || '', cn.createdAt);
     }
     for (const o of (data.orders || [])) {
       upsertOrder.run(o.id, o.businessId, o.customerName, o.customerPhone,
@@ -929,4 +1053,75 @@ function recordInventoryMovementAtomic(db, input) {
   }
 }
 
-module.exports = { initDb, readData, writeData, readSessions, writeSessions, recordInventoryMovementAtomic, getIdempotencyRecord, saveIdempotencyRecord };
+function recordAppointmentAtomic(db, input) {
+  const now = new Date().toISOString();
+  const appointmentId = input.appointmentId || require('node:crypto').randomUUID();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (input.customerPhone) {
+      db.prepare(`
+        INSERT OR IGNORE INTO customer_profiles (phone, business_id, name, created_at)
+        VALUES (?, ?, ?, ?)
+      `).run(input.customerPhone, input.businessId, 'Customer ' + input.customerPhone, now);
+    }
+    if (input.staffId) {
+      console.error('Auto-creating staff profile for:', input.staffId);
+      db.prepare(`
+        INSERT OR IGNORE INTO staff_profiles (id, business_id, name, phone, role, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(input.staffId, input.businessId, 'Staff ' + input.staffId, '', 'staff', now);
+    }
+
+    if (input.staffId && input.slotTime) {
+      const conflict = db.prepare(`
+        SELECT id FROM appointments
+        WHERE staff_id = ? AND slot_time = ? AND status != 'cancelled'
+      `).get(input.staffId, input.slotTime);
+      if (conflict) {
+        throw new Error('Staff is already booked for this time slot');
+      }
+    }
+
+    db.prepare(`
+      INSERT INTO appointments
+      (id, business_id, customer_phone, service_id, staff_id, slot_time, duration_minutes, buffer_minutes, status, notes, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      appointmentId,
+      input.businessId,
+      input.customerPhone,
+      input.serviceId || '',
+      input.staffId || '',
+      input.slotTime,
+      input.durationMinutes || 30,
+      input.bufferMinutes || 0,
+      input.status || 'requested',
+      input.notes || '',
+      now,
+      now
+    );
+
+    const created = db.prepare('SELECT * FROM appointments WHERE id = ?').get(appointmentId);
+    const formatted = {
+      id: created.id,
+      businessId: created.business_id,
+      customerPhone: created.customer_phone,
+      serviceId: created.service_id || undefined,
+      staffId: created.staff_id || undefined,
+      slotTime: created.slot_time,
+      durationMinutes: created.duration_minutes,
+      bufferMinutes: created.buffer_minutes,
+      status: created.status,
+      notes: created.notes || undefined,
+      createdAt: created.created_at,
+      updatedAt: created.updated_at || undefined
+    };
+    db.exec('COMMIT');
+    return formatted;
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw err;
+  }
+}
+
+module.exports = { initDb, readData, writeData, readSessions, writeSessions, recordInventoryMovementAtomic, recordAppointmentAtomic, getIdempotencyRecord, saveIdempotencyRecord };
