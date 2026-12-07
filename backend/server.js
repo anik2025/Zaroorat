@@ -9,45 +9,34 @@ const DATA_DIR = path.join(ROOT, 'database', 'data');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const DEFAULT_DATA_FILE = path.join(DATA_DIR, 'businesses.json');
 const DEFAULT_DB_PATH = path.join(DATA_DIR, 'kotamitra.db');
+const config = require('./config');
+const validatedConfig = config.validateConfig();
 
 // DB backend selection: 'sqlite' (default) or 'json' (legacy fallback)
-// If KOTAMITRA_DATA_FILE is set explicitly, default to json so existing test
-// suites that only pass KOTAMITRA_DATA_FILE continue to work unchanged.
-const DB_BACKEND = process.env.KOTAMITRA_DB_BACKEND ||
-  (process.env.KOTAMITRA_DATA_FILE ? 'json' : 'sqlite');
-const DB_PATH = process.env.KOTAMITRA_DB_PATH || DEFAULT_DB_PATH;
+const DB_BACKEND = validatedConfig.DB_BACKEND;
+const DB_PATH = validatedConfig.DB_PATH;
 // Legacy JSON path (used when DB_BACKEND=json or for demo mode JSON fallback)
-const DATA_FILE = process.env.KOTAMITRA_DATA_FILE || DEFAULT_DATA_FILE;
+const DATA_FILE = validatedConfig.DATA_FILE;
 const AREAS_FILE = path.join(ROOT, 'database', 'areas.json');
 const LOCATIONS_FILE = path.join(ROOT, 'database', 'locations.json');
 const CATEGORIES_FILE = path.join(ROOT, 'database', 'categories.json');
-const DEMO_FILE = path.join(ROOT, 'database', 'demo', 'businesses.json');
-const PORT = Number(process.env.PORT || 4100);
-const DEV_ADMIN_EMAIL = 'admin@kotamitra.local';
-const DEV_ADMIN_PASSWORD = 'change-this-password';
-function loadAdminConfig(env = process.env) {
-  const production = env.NODE_ENV === 'production';
-  const email = env.KOTAMITRA_ADMIN_EMAIL || (production ? '' : DEV_ADMIN_EMAIL);
-  const password = env.KOTAMITRA_ADMIN_PASSWORD || (production ? '' : DEV_ADMIN_PASSWORD);
-  const missing = !email || !password;
-  const unsafe = email === DEV_ADMIN_EMAIL || password === DEV_ADMIN_PASSWORD;
-  if (production && (missing || unsafe)) throw new Error('Production admin credentials must be configured with non-default values');
-  return { email, password };
-}
-const { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } = loadAdminConfig();
+const DEMO_FILE = validatedConfig.DEMO_FILE;
+const PORT = validatedConfig.PORT;
+const ADMIN_EMAIL = validatedConfig.ADMIN_EMAIL;
+const ADMIN_PASSWORD = validatedConfig.ADMIN_PASSWORD;
 // SESSIONS_FILE is kept for json-backend compatibility only
-const SESSIONS_FILE = process.env.KOTAMITRA_SESSIONS_FILE || path.join(DATA_DIR, 'sessions.json');
+const SESSIONS_FILE = validatedConfig.SESSIONS_FILE;
 // db handle — initialised after startup dir setup below
 let db = null;
 const sessions = new Map();
 const customerOtps = new Map();
-const OTP_TTL_MS = Number(process.env.KOTAMITRA_OTP_TTL_MS || 300000);
-const OTP_MAX_ATTEMPTS = Number(process.env.KOTAMITRA_OTP_MAX_ATTEMPTS || 5);
-const OTP_RESEND_COOLDOWN_MS = Number(process.env.KOTAMITRA_OTP_RESEND_COOLDOWN_MS || 30000);
-const OTP_DRY_RUN = process.env.KOTAMITRA_OTP_DRY_RUN === 'true' || process.env.DRY_RUN === 'true';
-const SESSION_CUSTOMER_TTL_MS = Number(process.env.KOTAMITRA_SESSION_CUSTOMER_TTL_MS || 7 * 86400000);
-const SESSION_OWNER_TTL_MS = Number(process.env.KOTAMITRA_SESSION_OWNER_TTL_MS || 7 * 86400000);
-const SESSION_ADMIN_TTL_MS = Number(process.env.KOTAMITRA_SESSION_ADMIN_TTL_MS || 86400000);
+const OTP_TTL_MS = validatedConfig.OTP_TTL_MS;
+const OTP_MAX_ATTEMPTS = validatedConfig.OTP_MAX_ATTEMPTS;
+const OTP_RESEND_COOLDOWN_MS = validatedConfig.OTP_RESEND_COOLDOWN_MS;
+const OTP_DRY_RUN = validatedConfig.OTP_DRY_RUN;
+const SESSION_CUSTOMER_TTL_MS = validatedConfig.SESSION_CUSTOMER_TTL_MS;
+const SESSION_OWNER_TTL_MS = validatedConfig.SESSION_OWNER_TTL_MS;
+const SESSION_ADMIN_TTL_MS = validatedConfig.SESSION_ADMIN_TTL_MS;
 
 class MockProvider {
   constructor() { this.name = 'mock'; }
@@ -60,9 +49,9 @@ class MockProvider {
 class RestSmsAdapter {
   constructor() {
     this.name = 'rest-api';
-    this.endpoint = process.env.KOTAMITRA_OTP_SMS_ENDPOINT || '';
-    this.apiKey = process.env.KOTAMITRA_OTP_API_KEY || '';
-    this.senderId = process.env.KOTAMITRA_OTP_SENDER_ID || 'KOTAMITRA';
+    this.endpoint = validatedConfig.OTP_SMS_ENDPOINT;
+    this.apiKey = validatedConfig.OTP_API_KEY;
+    this.senderId = validatedConfig.OTP_SENDER_ID;
   }
   async send(phone, code) {
     if (!this.endpoint) {
@@ -102,14 +91,14 @@ const SUBSCRIPTION_PLANS = [
   { id: 'plan_verified_annual', name: 'Verified Trust Badge', tier: 'verified', amount: 249900, currency: 'INR', interval: 'annually', description: 'Verified trust badge and priority customer support.' }
 ];
 
-const PAYMENT_DRY_RUN = process.env.KOTAMITRA_PAYMENT_DRY_RUN === 'true';
+const PAYMENT_DRY_RUN = validatedConfig.PAYMENT_DRY_RUN;
 
 async function createPaymentGatewayOrder(plan, businessId) {
-  if (PAYMENT_DRY_RUN || !process.env.KOTAMITRA_RAZORPAY_KEY_ID || !process.env.KOTAMITRA_RAZORPAY_KEY_SECRET) {
+  if (PAYMENT_DRY_RUN || !validatedConfig.RAZORPAY_KEY_ID || !validatedConfig.RAZORPAY_KEY_SECRET) {
     return { orderId: `order_mock_${crypto.randomUUID().slice(0, 12)}`, amount: plan.amount, currency: plan.currency };
   }
-  const keyId = process.env.KOTAMITRA_RAZORPAY_KEY_ID;
-  const keySecret = process.env.KOTAMITRA_RAZORPAY_KEY_SECRET;
+  const keyId = validatedConfig.RAZORPAY_KEY_ID;
+  const keySecret = validatedConfig.RAZORPAY_KEY_SECRET;
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
   const response = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
@@ -131,10 +120,10 @@ async function createPaymentGatewayOrder(plan, businessId) {
 }
 
 function verifyPaymentSignature(orderId, paymentId, signature) {
-  if (PAYMENT_DRY_RUN || !process.env.KOTAMITRA_RAZORPAY_KEY_SECRET) {
+  if (PAYMENT_DRY_RUN || !validatedConfig.RAZORPAY_KEY_SECRET) {
     return true;
   }
-  const keySecret = process.env.KOTAMITRA_RAZORPAY_KEY_SECRET;
+  const keySecret = validatedConfig.RAZORPAY_KEY_SECRET;
   const generatedSignature = crypto
     .createHmac('sha256', keySecret)
     .update(`${orderId}|${paymentId}`)
@@ -143,13 +132,13 @@ function verifyPaymentSignature(orderId, paymentId, signature) {
 }
 
 function getOtpProvider() {
-  const environment = process.env.NODE_ENV || 'development';
+  const environment = validatedConfig.NODE_ENV;
   if ((environment === 'test' || environment === 'development' || environment === 'staging') && OTP_DRY_RUN) {
     return new MockProvider();
   }
-  const providerType = process.env.KOTAMITRA_OTP_PROVIDER;
+  const providerType = validatedConfig.OTP_PROVIDER;
   if (providerType === 'rest-api' || providerType === 'configured') {
-    const endpoint = process.env.KOTAMITRA_OTP_SMS_ENDPOINT;
+    const endpoint = validatedConfig.OTP_SMS_ENDPOINT;
     if (!endpoint) {
       if (environment === 'production' || environment === 'staging') {
         throw new Error('Configured OTP provider requires KOTAMITRA_OTP_SMS_ENDPOINT');
@@ -165,10 +154,10 @@ function getOtpProvider() {
 }
 
 function assertOtpProviderConfiguration() {
-  const environment = process.env.NODE_ENV || 'development';
-  const providerType = process.env.KOTAMITRA_OTP_PROVIDER;
+  const environment = validatedConfig.NODE_ENV;
+  const providerType = validatedConfig.OTP_PROVIDER;
   if ((environment === 'production' || environment === 'staging') && providerType && providerType !== 'mock') {
-    const endpoint = process.env.KOTAMITRA_OTP_SMS_ENDPOINT;
+    const endpoint = validatedConfig.OTP_SMS_ENDPOINT;
     if (!endpoint) {
       throw new Error(`Production/Staging OTP provider '${providerType}' requires KOTAMITRA_OTP_SMS_ENDPOINT`);
     }
@@ -278,7 +267,7 @@ function saveAuthStore() {
 // IP-based Rate Limiter Store
 const rateLimitMap = new Map();
 function trustedProxyEnabled() {
-  return process.env.KOTAMITRA_TRUSTED_PROXY === 'true';
+  return validatedConfig.TRUSTED_PROXY;
 }
 
 function clientIp(req) {
@@ -556,19 +545,19 @@ if (DB_BACKEND === 'sqlite') {
 loadAuthStore();
 
 function isDemoMode(req, url) {
-  if (!req || !url) return process.env.KOTAMITRA_DEMO_MODE === 'true';
-  return process.env.KOTAMITRA_DEMO_MODE === 'true' ||
+  if (!req || !url) return validatedConfig.DEMO_MODE;
+  return validatedConfig.DEMO_MODE ||
          req.headers['x-demo-mode'] === 'true' ||
          url.searchParams.get('demo') === 'true';
 }
 
 function getDataFilePath(req, url) {
   if (isDemoMode(req, url)) {
-    if (process.env.KOTAMITRA_DATA_FILE && process.env.KOTAMITRA_DEMO_DATA_FILE) return process.env.KOTAMITRA_DEMO_DATA_FILE;
+    if (validatedConfig.DATA_FILE_EXPLICIT && validatedConfig.DEMO_DATA_FILE) return validatedConfig.DEMO_DATA_FILE;
     if (fs.existsSync(DEMO_FILE)) return DEMO_FILE;
     throw new Error('Demo mode requires a dedicated demo data file');
   }
-  return process.env.KOTAMITRA_DATA_FILE || DATA_FILE;
+  return validatedConfig.DATA_FILE || DATA_FILE;
 }
 
 function readData(req, url) {
@@ -608,7 +597,7 @@ function setSecurityHeaders(res) {
 }
 
 function allowedOrigins() {
-  return String(process.env.KOTAMITRA_ALLOWED_ORIGINS || 'http://localhost:4100')
+  return String(validatedConfig.ALLOWED_ORIGINS || 'http://localhost:4100')
     .split(',').map(origin => origin.trim()).filter(Boolean);
 }
 
@@ -675,13 +664,13 @@ function parseCookies(req) {
 }
 
 function setSessionCookie(res, tokenValue, maxAgeMs = SESSION_CUSTOMER_TTL_MS) {
-  const secureFlag = (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') ? '; Secure' : '';
+  const secureFlag = (validatedConfig.NODE_ENV === 'production' || validatedConfig.NODE_ENV === 'staging') ? '; Secure' : '';
   const maxAgeSec = Math.floor(maxAgeMs / 1000);
   res.setHeader('Set-Cookie', `kotamitra_session=${tokenValue}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${maxAgeSec}${secureFlag}`);
 }
 
 function clearSessionCookie(res) {
-  const secureFlag = (process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging') ? '; Secure' : '';
+  const secureFlag = (validatedConfig.NODE_ENV === 'production' || validatedConfig.NODE_ENV === 'staging') ? '; Secure' : '';
   res.setHeader('Set-Cookie', `kotamitra_session=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0${secureFlag}`);
 }
 
@@ -785,7 +774,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, {
       ok: true,
       service: 'KotaMitra backend',
-      env: process.env.NODE_ENV || 'development',
+      env: validatedConfig.NODE_ENV,
       uptime: process.uptime(),
       memory: process.memoryUsage(),
       activeSessions: sessions.size
@@ -903,9 +892,9 @@ const server = http.createServer(async (req, res) => {
       const existing = customerOtps.get(phone);
       if (existing && existing.cooldownUntil > Date.now()) return json(res, 429, { error: 'Please wait before requesting another OTP' });
       const provider = getOtpProvider();
-      const environment = process.env.NODE_ENV || 'development';
+      const environment = validatedConfig.NODE_ENV;
       const development = environment === 'development' || environment === 'test';
-      const otp = development ? (process.env.KOTAMITRA_OTP_DEV_CODE || '123456') : crypto.randomInt(100000, 999999).toString();
+      const otp = development ? (validatedConfig.OTP_DEV_CODE || '123456') : crypto.randomInt(100000, 999999).toString();
       const delivery = await provider.send(phone, otp);
       if (!delivery.delivered) return json(res, 503, { error: 'OTP delivery is not configured' });
       customerOtps.set(phone, {
@@ -2345,7 +2334,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 assertOtpProviderConfiguration();
-server.listen(PORT, () => console.log(`KotaMitra backend running at http://localhost:${PORT}`));
+server.listen(PORT, '127.0.0.1', () => console.log(`KotaMitra backend running at http://127.0.0.1:${PORT}`));
 
 function handleShutdown(signal) {
   server.close(() => {
@@ -2356,4 +2345,4 @@ function handleShutdown(signal) {
 process.on('SIGTERM', () => handleShutdown('SIGTERM'));
 process.on('SIGINT', () => handleShutdown('SIGINT'));
 
-module.exports = { loadAdminConfig };
+module.exports = { server };

@@ -1,43 +1,69 @@
-# Deployment Guide
+# Deployment Guide & Production Architecture
 
-This guide details the steps to deploy the ZAROORAT platform in a production environment.
+## Overview
+This document outlines the production hosting, security, and deployment architecture for the ZAROORAT platform, meeting all production readiness safeguards.
 
-## 1. Prerequisites
-- **Node.js**: Version 18+ LTS installed on the host.
-- **PM2**: `npm install -g pm2` (recommended for process management).
-- **Web Server**: Nginx or Caddy configured to terminate HTTPS/TLS and reverse-proxy to the backend.
+---
 
-## 2. Environment Setup
-1.  **Clone the repository** to the production server.
-2.  **Create the `.env` file** in the project root based on `.env.example`:
-    ```bash
-    cp .env.example .env
-    # Edit .env with production values (strong passwords, secure paths)
-    nano .env
-    ```
+## 1. Hosting & Infrastructure Architecture
+- **Web Server**: Nginx configured as a reverse proxy with TLS/SSL termination (via Certbot / Let's Encrypt with auto-renewal).
+- **Service Management**: `systemd` manages the Node.js application process, ensuring auto-restart on failure (`Restart=on-failure`) and clean graceful shutdowns (`SIGTERM`).
+- **Network Isolation**: The Node.js application binds strictly to `127.0.0.1:4100` so that the backend is never directly exposed to the public internet without passing through Nginx security headers and rate limiting.
+- **Dedicated User**: The service runs under a non-root Linux user (`zaroorat`).
 
-## 3. Installation
-1.  Install dependencies:
-    ```bash
-    npm install --production
-    ```
-    *(Note: The project is currently dependency-free, but this ensures future-proofing).*
+---
 
-## 4. Starting the Application
-Use PM2 to start the application to ensure it runs in the background and restarts on failure:
+## 2. Configuration Files
 
-```bash
-pm2 start backend/server.js --name zaroorat --env production
+### A. Systemd Service (`/etc/systemd/system/zaroorat.service`)
+```ini
+[Unit]
+Description=Zaroorat Node.js Backend
+After=network.target
+
+[Service]
+User=zaroorat
+Group=zaroorat
+WorkingDirectory=/var/www/zaroorat
+EnvironmentFile=/etc/zaroorat/.env
+ExecStart=/usr/bin/node /var/www/zaroorat/backend/server.js
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target
 ```
 
-## 5. Web Server Configuration (Nginx Example)
-Configure Nginx to reverse-proxy traffic to `http://localhost:4100` and enforce HTTPS.
+### B. Environment File (`/etc/zaroorat/.env`)
+*Restricted permissions: `chmod 600 /etc/zaroorat/.env`, owned by `zaroorat:zaroorat`. Verified via `stat -c "%U:%G %a" /etc/zaroorat/.env` (expected: `zaroorat:zaroorat 600`).*
+```env
+NODE_ENV=production
+PORT=4100
+KOTAMITRA_DB_BACKEND=sqlite
+KOTAMITRA_DB_PATH=/var/www/zaroorat/database/data/kotamitra.db
+KOTAMITRA_ADMIN_EMAIL=secure-admin@yourdomain.com
+KOTAMITRA_ADMIN_PASSWORD=strong-generated-password
+KOTAMITRA_OTP_DRY_RUN=false
+KOTAMITRA_OTP_PROVIDER=rest-api
+KOTAMITRA_OTP_SMS_ENDPOINT=https://api.sms-provider.test/send
+KOTAMITRA_OTP_API_KEY=your-api-key
+```
+
+### C. Nginx Configuration (`/etc/nginx/sites-available/zaroorat`)
+*Note: The `map` directive is correctly placed in the global `http` context (e.g., in `/etc/nginx/nginx.conf` or at the top of `sites-available/zaroorat` outside any server block).*
 
 ```nginx
+# Global HTTP context mapping for WebSockets
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
 server {
     listen 80;
     server_name yourdomain.com;
-    return 301 https://$server_name$request_uri;
+    return 301 https://$host$request_uri;
 }
 
 server {
@@ -48,19 +74,37 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/yourdomain.com/privkey.pem;
 
     location / {
-        proxy_pass http://localhost:4100;
+        proxy_pass http://127.0.0.1:4100;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
+        proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 ```
 
-## 6. Security Checklist
-- [ ] **HTTPS Enforced**: Ensure all traffic is over encrypted connections (Nginx/Caddy handles this).
-- [ ] **Environment Variables**: `NODE_ENV` is set to `production`, and `KOTAMITRA_ADMIN_PASSWORD` is a strong, unique, and random string.
-- [ ] **Data Security**: The `database/data` directory has secure permissions (`chmod 700`) so only the application user can read/write data files.
-- [ ] **Rate Limiting**: The backend has built-in, IP-based rate limiting on sensitive endpoints (OTP requests, admin login).
-- [ ] **Security Headers**: The server explicitly sets CSP, HSTS, X-Content-Type-Options, X-Frame-Options, and X-XSS-Protection.
+---
+
+## 3. Secret Lifecycle Management (Rotation, Revocation, Backup & Recovery)
+
+### A. Secret Storage & Least Privilege
+- Production secrets are stored exclusively in GitHub Environment Secrets (`production` and `staging` environments) with strict branch restrictions.
+- On servers, secrets reside in `/etc/zaroorat/.env` with strict `600` permissions (`zaroorat:zaroorat`).
+
+### B. Secret Rotation Procedure
+1. **Generate New Secret**: Generate a cryptographically secure token/password.
+2. **Update GitHub Secrets**: Navigate to repository Settings > Secrets and variables > Actions > Environments > Production, and update the target secret.
+3. **Deploy / Restart**: Trigger the deployment pipeline or run `sudo systemctl restart zaroorat` on the server to pick up the updated environment file.
+4. **Revocation**: Immediately revoke the old credential at the provider (e.g., SMS gateway, payment gateway, database).
+
+### C. Backup & Disaster Recovery
+- **Environment Backups**: Encrypted backups of production environment configurations are stored in an isolated secure vault.
+- **Recovery Procedure**:
+  1. Provision a new server instance.
+  2. Restore the application code and SQLite database from encrypted backups (`database/backups/`).
+  3. Restore `/etc/zaroorat/.env` from the secure vault.
+  4. Start the systemd service: `sudo systemctl enable --now zaroorat`.
