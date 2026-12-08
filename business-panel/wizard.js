@@ -24,6 +24,7 @@ async function initWizard() {
   }
 
   const catSelect = document.getElementById('wizardCategorySelect');
+  if (!catSelect) return;
   catSelect.innerHTML = '<option value="">— Select Category —</option>' + categoriesMetaData.map(c => `<option value="${esc(c.name)}">${c.icon || ''} ${esc(c.name)}</option>`).join('');
 
   catSelect.addEventListener('change', (e) => {
@@ -38,6 +39,7 @@ async function initWizard() {
 
   // Load locations into wizard state dropdowns
   const stateSelect = document.getElementById('wizardStateSelect');
+  if (!stateSelect) return;
   stateSelect.innerHTML = '<option value="">— Select State —</option>' + (locations.regions || []).map(r => `<option value="${esc(r.name)}">${esc(r.name)}</option>`).join('');
 
   stateSelect.addEventListener('change', (e) => {
@@ -201,34 +203,37 @@ saveExitBtn.addEventListener('click', async () => {
   navDashboard.click();
 });
 
-document.getElementById('uploadKycBtn').addEventListener('click', async () => {
-  const fileInput = document.getElementById('kycFileInput');
-  const docType = document.getElementById('docTypeSelect').value;
-  const statusEl = document.getElementById('kycUploadStatus');
-  if (!fileInput.files[0]) {
-    alert('Please select a document file first.');
-    return;
-  }
-  const file = fileInput.files[0];
-  const reader = new FileReader();
-  reader.onload = async e => {
-    const dataUri = e.target.result;
-    try {
-      const res = await fetch(`${API}/owner/upload-document?docType=${docType}`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${currentSessionToken}` },
-        body: JSON.stringify({ data: dataUri, filename: file.name })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
-      statusEl.textContent = `✓ Uploaded successfully (${file.name})`;
-    } catch (err) {
-      alert('Upload error: ' + err.message);
+const uploadKycBtn = document.getElementById('uploadKycBtn');
+if (uploadKycBtn) {
+  uploadKycBtn.addEventListener('click', async () => {
+    const fileInput = document.getElementById('kycFileInput');
+    const docType = document.getElementById('docTypeSelect').value;
+    const statusEl = document.getElementById('kycUploadStatus');
+    if (!fileInput || !fileInput.files[0]) {
+      alert('Please select a document file first.');
+      return;
     }
-  };
-  reader.readAsDataURL(file);
-});
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+    reader.onload = async e => {
+      const dataUri = e.target.result;
+      try {
+        const res = await fetch(`${API}/owner/upload-document?docType=${docType}`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${currentSessionToken}` },
+          body: JSON.stringify({ data: dataUri, filename: file.name })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        if (statusEl) statusEl.textContent = `✓ Uploaded successfully (${file.name})`;
+      } catch (err) {
+        alert('Upload error: ' + err.message);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 wizardForm.addEventListener('submit', async (e) => {
   e.preventDefault();

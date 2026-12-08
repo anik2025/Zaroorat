@@ -21,11 +21,6 @@ const dashboardContent = document.getElementById('dashboard-content');
 const dashboardMessage = document.getElementById('dashboardMessage');
 const logoutBtn = document.getElementById('logoutBtn');
 let ownerOrders = [];
-// Registration Form Elements
-const form = document.getElementById('businessForm');
-const message = document.getElementById('formMessage');
-const submitButton = form.querySelector('.btn-primary');
-
 let currentSessionToken = localStorage.getItem('zaroorat_owner_token') || '';
 let currentUserPhone = localStorage.getItem('zaroorat_owner_phone') || '';
 let ownerBusinesses = [];
@@ -188,40 +183,22 @@ async function loadLocations() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  categoryDropdown = new CustomDropdown({
-    containerId: 'categoryDropdown',
-    triggerId: 'categoryTrigger',
-    valueId: 'categoryValue',
-    panelId: 'categoryPanel',
-    searchId: 'categorySearch',
-    optionsId: 'categoryOptions',
-    hiddenInputId: 'categorySelect',
-    placeholder: 'Select category'
-  });
-  categoryDropdown.setItems(categoriesList.map(c => ({ value: c, label: c })));
+  if (document.getElementById('categoryDropdown')) {
+    categoryDropdown = new CustomDropdown({
+      containerId: 'categoryDropdown', triggerId: 'categoryTrigger', valueId: 'categoryValue',
+      panelId: 'categoryPanel', searchId: 'categorySearch', optionsId: 'categoryOptions',
+      hiddenInputId: 'categorySelect', placeholder: 'Select category'
+    });
+    categoryDropdown.setItems(categoriesList.map(c => ({ value: c, label: c })));
+  }
 
-  stateDropdown = new CustomDropdown({
-    containerId: 'stateDropdown',
-    triggerId: 'stateTrigger',
-    valueId: 'stateValue',
-    panelId: 'statePanel',
-    searchId: 'stateSearch',
-    optionsId: 'stateOptions',
-    hiddenInputId: 'stateSelect',
-    placeholder: 'Select State / UT',
-    onSelect: (stateName) => {
-      const reg = locations.regions.find(r => r.name === stateName);
-      const cities = reg?.cities || [];
-      cityDropdown.setValue('', 'Select City');
-      areaDropdown.setValue('', 'Select Area first');
-      cityDropdown.setItems(cities.map(c => ({ value: c.name, label: c.name })));
-      cityDropdown.setDisabled(false, 'Select City');
-      areaDropdown.setItems([]);
-      areaDropdown.setDisabled(true, 'Select City first');
-    }
+  if (document.getElementById('stateDropdown')) stateDropdown = new CustomDropdown({
+    containerId: 'stateDropdown', triggerId: 'stateTrigger', valueId: 'stateValue',
+    panelId: 'statePanel', searchId: 'stateSearch', optionsId: 'stateOptions',
+    hiddenInputId: 'stateSelect', placeholder: 'Select State / UT'
   });
 
-  cityDropdown = new CustomDropdown({
+  if (document.getElementById('cityDropdown')) cityDropdown = new CustomDropdown({
     containerId: 'cityDropdown',
     triggerId: 'cityTrigger',
     valueId: 'cityValue',
@@ -240,7 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  areaDropdown = new CustomDropdown({
+  if (document.getElementById('areaDropdown')) areaDropdown = new CustomDropdown({
     containerId: 'areaDropdown',
     triggerId: 'areaTrigger',
     valueId: 'areaValue',
@@ -254,102 +231,33 @@ document.addEventListener('DOMContentLoaded', () => {
   loadLocations();
   checkAuthAndRender();
 
-  const phoneInput = form.querySelector('input[name="phone"]');
-  const whatsappInput = form.querySelector('input[name="whatsapp"]');
+  const wizardForm = document.getElementById('businessWizardForm');
+  if (!wizardForm) return;
+  const phoneInput = wizardForm.querySelector('input[name="phone"]');
+  const whatsappInput = wizardForm.querySelector('input[name="whatsapp"]');
   const sameAsRegistered = document.getElementById('sameAsRegistered');
 
-  sameAsRegistered.addEventListener('change', (e) => {
-    if (e.target.checked) {
-      whatsappInput.value = phoneInput.value;
-    } else {
-      whatsappInput.value = '';
-    }
-  });
-
-  phoneInput.addEventListener('input', () => {
-    if (sameAsRegistered.checked) {
-      whatsappInput.value = phoneInput.value;
-    }
-  });
-
-  whatsappInput.addEventListener('input', () => {
-    sameAsRegistered.checked = false;
-  });
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    message.textContent = '';
-    message.className = 'form-message';
-
-    if (!form.reportValidity()) return;
-    const consent = document.getElementById('consent');
-    if (!consent?.checked) {
-      message.textContent = 'Please confirm that the information is accurate.';
-      message.className = 'form-message error';
-      return;
-    }
-
-    const formData = new FormData(form);
-    const splitList = value => String(value || '').split(',').map(item => item.trim()).filter(Boolean);
-    const payload = {
-      name: String(formData.get('name') || '').trim(),
-      category: String(formData.get('category') || '').trim(),
-      ownerName: String(formData.get('ownerName') || '').trim(),
-      phone: String(formData.get('phone') || '').trim(),
-      whatsapp: String(formData.get('whatsapp') || '').trim(),
-      state: String(formData.get('state') || '').trim(),
-      city: String(formData.get('city') || '').trim(),
-      area: String(formData.get('area') || '').trim(),
-      address: String(formData.get('address') || '').trim(),
-      description: String(formData.get('description') || '').trim(),
-      products: splitList(formData.get('products')),
-      pricing: String(formData.get('pricing') || '').trim(),
-      images: splitList(formData.get('images'))
-    };
-
-    submitButton.disabled = true;
-    submitButton.textContent = 'Submitting...';
-    try {
-      const response = await fetch(`${API}/businesses`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Unable to submit the business listing.');
-      if (data.business?.id) localStorage.setItem('zaroorat_pending_claim_business_id', data.business.id);
-      form.reset();
-      categoryDropdown?.setValue('', 'Select category');
-      stateDropdown?.setValue('', 'Select State / UT');
-      cityDropdown?.setValue('', 'Select State first');
-      areaDropdown?.setValue('', 'Select City first');
-      cityDropdown?.setDisabled(true, 'Select State first');
-      areaDropdown?.setDisabled(true, 'Select City first');
-      message.textContent = 'Listing submitted for approval. Verify this business phone by signing in, then complete ownership verification from your dashboard.';
-      message.className = 'form-message success';
-    } catch (error) {
-      message.textContent = error.message || 'Unable to submit the business listing.';
-      message.className = 'form-message error';
-    } finally {
-      submitButton.disabled = false;
-      submitButton.innerHTML = 'Submit for Approval <span>→</span>';
-    }
-  });
+  if (sameAsRegistered && phoneInput && whatsappInput) {
+    sameAsRegistered.addEventListener('change', (e) => {
+      whatsappInput.value = e.target.checked ? phoneInput.value : '';
+    });
+    phoneInput.addEventListener('input', () => {
+      if (sameAsRegistered.checked) whatsappInput.value = phoneInput.value;
+    });
+    whatsappInput.addEventListener('input', () => { sameAsRegistered.checked = false; });
+  }
 
 // Navigation handlers
   navDashboard.addEventListener('click', () => {
     navRegister.classList.remove('active');
     navCatalog.classList.remove('active');
     navDashboard.classList.add('active');
+    billingSection.hidden = true;
     dashboardSection.hidden = false;
     registerSection.hidden = true;
     catalogSection.hidden = true;
     if (localStorage.getItem('zaroorat_owner_role') !== 'owner') {
-      ownerBusinesses = [];
-      ownerEnquiries = [];
-      ownerOrders = [];
-      renderDashboard();
+      checkAuthAndRender();
       return;
     }
     loadDashboardData();
@@ -359,6 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
     navDashboard.classList.remove('active');
     navRegister.classList.remove('active');
     navCatalog.classList.add('active');
+    billingSection.hidden = true;
     dashboardSection.hidden = true;
     registerSection.hidden = true;
     catalogSection.hidden = false;
@@ -369,6 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
     navRegister.classList.add('active');
     navDashboard.classList.remove('active');
     navCatalog.classList.remove('active');
+    billingSection.hidden = true;
     registerSection.hidden = false;
     dashboardSection.hidden = true;
     catalogSection.hidden = true;
@@ -379,6 +289,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const billingSection = document.getElementById('billing-section');
   const billingContent = document.getElementById('billing-content');
   const billingMessage = document.getElementById('billingMessage');
+
+  if (!navBilling || !billingSection || !billingContent) return;
 
   navBilling.addEventListener('click', () => {
     navDashboard.classList.remove('active');
@@ -445,8 +357,6 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   logoutBtn.addEventListener('click', handleLogout);
-  const logoutBtnTop = document.getElementById('logoutBtnTop');
-  if (logoutBtnTop) logoutBtnTop.addEventListener('click', handleLogout);
 });
 
 function setLoginMessage(text, type) {
@@ -493,16 +403,12 @@ loginForm.addEventListener('submit', async (e) => {
       if (data.role !== 'owner') {
         loginForm.reset();
         otpField.hidden = true;
-        loginSection.hidden = true;
-        sidebarNav.hidden = false;
-        navDashboard.classList.add('active');
-        navRegister.classList.remove('active');
-        navCatalog.classList.remove('active');
-        dashboardSection.hidden = false;
-        ownerBusinesses = [];
-        ownerEnquiries = [];
-        ownerOrders = [];
-        renderDashboard();
+        currentSessionToken = '';
+        currentUserPhone = '';
+        localStorage.removeItem('zaroorat_owner_token');
+        localStorage.removeItem('zaroorat_owner_phone');
+        localStorage.removeItem('zaroorat_owner_role');
+        setLoginMessage('This number is not linked to a business owner account yet. Use “Add Business” from the customer site, then verify the business phone here.', 'error');
         return;
       }
 
@@ -579,18 +485,18 @@ async function checkAuthAndRender() {
 
   const storedRole = localStorage.getItem('zaroorat_owner_role');
 
-  // If the stored session is not an owner, show empty dashboard without calling owner-only APIs
+  // Only owner sessions may enter the owner panel. Customer sessions are never upgraded client-side.
   if (storedRole !== 'owner') {
-    loginSection.hidden = true;
-    sidebarNav.hidden = false;
-    navDashboard.classList.add('active');
-    navRegister.classList.remove('active');
-    navCatalog.classList.remove('active');
-    dashboardSection.hidden = false;
-    ownerBusinesses = [];
-    ownerEnquiries = [];
-    ownerOrders = [];
-    renderDashboard();
+    localStorage.removeItem('zaroorat_owner_token');
+    localStorage.removeItem('zaroorat_owner_phone');
+    localStorage.removeItem('zaroorat_owner_role');
+    currentSessionToken = '';
+    currentUserPhone = '';
+    loginSection.hidden = false;
+    dashboardSection.hidden = true;
+    registerSection.hidden = true;
+    sidebarNav.hidden = true;
+    setLoginMessage('Please verify a business owner account to continue.', 'error');
     return;
   }
 

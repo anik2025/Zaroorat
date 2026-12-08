@@ -332,6 +332,22 @@ async function run() {
       const token2 = data2.accessToken;
       const auth2 = { Authorization: `Bearer ${token2}` };
 
+      // Register a business for owner 2 so they have owner role
+      await fetch(`${BASE}/api/businesses`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth2 },
+        body: JSON.stringify({
+          name: 'Owner Two Business',
+          category: 'Shopping & Retail',
+          ownerName: 'Owner Two',
+          phone: phone2,
+          state: 'Rajasthan',
+          city: 'Kota',
+          area: 'Talwandi',
+          address: 'Main Road'
+        })
+      });
+
       const res = await fetch(`${BASE}/api/owner/businesses/${global.businessId}/inventory/movements`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...auth2 },

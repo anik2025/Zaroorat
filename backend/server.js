@@ -589,7 +589,7 @@ function writeData(data, req, url) {
   fs.renameSync(tmpFile, file);
 }
 function setSecurityHeaders(res) {
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self';");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self';");
   res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -698,7 +698,7 @@ function validateCsrfOrOrigin(req, res) {
 function requireAdmin(req, res) { const session = getLiveSession(req); if (!session || session.role !== 'admin') { json(res, 401, { error: 'Admin login required' }); return false; } return true; }
 function requireOwner(req, res) {
   const session = getLiveSession(req);
-  if (!session || !session.phone) {
+  if (!session || !session.phone || session.role !== 'owner' || session.type !== 'owner' || !Array.isArray(session.capabilities) || !session.capabilities.includes('owner')) {
     json(res, 401, { error: 'Owner login required' });
     return null;
   }
@@ -1524,7 +1524,10 @@ const server = http.createServer(async (req, res) => {
         return json(res, 409, { error: 'A business with this name and phone number already exists', businessId: existing.id });
       }
       const session = getLiveSession(req);
-      const isOwnerAuth = session && session.phone === businessInput.phone;
+      if (session?.phone && session.phone !== businessInput.phone) {
+        return json(res, 403, { error: 'Business phone must match the verified account phone' });
+      }
+      const isOwnerAuth = Boolean(session?.phone && session.phone === businessInput.phone);
       const business = {
         id: crypto.randomUUID(),
         ...businessInput,
@@ -1536,7 +1539,16 @@ const server = http.createServer(async (req, res) => {
         ownerVerifiedAt: isOwnerAuth ? new Date().toISOString() : null,
         createdAt: new Date().toISOString()
       };
-      data.businesses.push(business); writeData(data, req, url); return json(res, 201, { business });
+      data.businesses.push(business);
+      if (isOwnerAuth) {
+        const ownerSession = normalizeSession({ ...session, type: 'owner', role: 'owner', capabilities: ['owner'] });
+        const accessToken = token(req);
+        sessions.set(accessToken, ownerSession);
+        saveAuthStore();
+        setSessionCookie(res, accessToken, SESSION_OWNER_TTL_MS);
+      }
+      writeData(data, req, url);
+      return json(res, 201, { business, role: isOwnerAuth ? 'owner' : 'customer' }, req);
     }
     if (req.method === 'GET' && url.pathname === '/api/owner/businesses') {
       const session = requireOwner(req, res); if (!session) return;
