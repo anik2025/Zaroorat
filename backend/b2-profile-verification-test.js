@@ -192,10 +192,27 @@ async function run() {
       const data = await res.json();
       token2 = data.accessToken;
 
+      // Register a business for Owner 2 so they have 'owner' role
+      const biz2Res = await fetch(`${BASE}/api/businesses`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token2}` },
+        body: JSON.stringify({
+          name: 'Owner 2 Bakery',
+          category: 'Bakery & Cakes',
+          ownerName: 'Suresh',
+          phone: phone2,
+          state: 'Rajasthan',
+          city: 'Kota',
+          area: 'Talwandi',
+          address: 'Shop 5 Talwandi'
+        })
+      });
+      assert(biz2Res.status === 201, 'Owner 2 business creation failed');
+
       const idorRes = await fetch(`${BASE}/api/owner/businesses/${businessId}/branches`, {
         headers: { Authorization: `Bearer ${token2}` }
       });
-      assert(idorRes.status === 403, 'Cross-owner branch access should be forbidden (403)');
+      assert(idorRes.status === 403, `Cross-owner branch access should be forbidden (403), got ${idorRes.status}`);
     });
 
     // 5. Verification Lifecycle & Admin Review

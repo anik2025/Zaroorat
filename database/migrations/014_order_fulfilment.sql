@@ -1,0 +1,10 @@
+ALTER TABLE orders ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid';
+ALTER TABLE orders ADD COLUMN status_history TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE orders ADD COLUMN fulfilment_warehouse_id TEXT;
+ALTER TABLE orders ADD COLUMN carrier TEXT;
+ALTER TABLE orders ADD COLUMN tracking_number TEXT;
+ALTER TABLE orders ADD COLUMN dispatched_at TEXT;
+ALTER TABLE orders ADD COLUMN delivered_at TEXT;
+ALTER TABLE orders ADD COLUMN cancellation_reason TEXT;
+ALTER TABLE orders ADD COLUMN status_changed_by TEXT;
+ALTER TABLE orders ADD COLUMN status_changed_at TEXT;

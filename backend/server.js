@@ -4,7 +4,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const dbAdapter = require('./db');
 
-const ROOT = path.resolve(__dirname, '..');
+const REPOSITORY_ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(process.env.NODE_ENV === 'test' && process.env.KOTAMITRA_TEST_ROOT
+  ? process.env.KOTAMITRA_TEST_ROOT
+  : REPOSITORY_ROOT);
 const DATA_DIR = path.join(ROOT, 'database', 'data');
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const DEFAULT_DATA_FILE = path.join(DATA_DIR, 'businesses.json');
@@ -26,6 +29,77 @@ const ADMIN_EMAIL = validatedConfig.ADMIN_EMAIL;
 const ADMIN_PASSWORD = validatedConfig.ADMIN_PASSWORD;
 // SESSIONS_FILE is kept for json-backend compatibility only
 const SESSIONS_FILE = validatedConfig.SESSIONS_FILE;
+
+// Fail-closed demo-mode database isolation guard function (testable & side-effect free).
+function validateDemoIsolation(config, rootPath = ROOT) {
+  if (!config.DEMO_MODE) return;
+
+  // Step A: Lexical string validation (ZERO filesystem access on mismatch).
+  const rawDbPath = config.DB_PATH;
+  if (!rawDbPath || String(rawDbPath).trim() === '') {
+    throw new Error('FATAL: Demo mode requires an explicit KOTAMITRA_DB_PATH pointing to database/demo/kotamitra.db');
+  }
+  const dbPathStr = String(rawDbPath);
+  if (dbPathStr.includes('..')) {
+    throw new Error('FATAL: Demo mode database path must not contain directory traversal sequences');
+  }
+  const resolvedDbPath = path.resolve(dbPathStr);
+  const expectedCanonicalDb = path.resolve(rootPath, 'database', 'demo', 'kotamitra.db');
+  const isCanonicalDb =
+    process.platform === 'win32'
+      ? path.relative(resolvedDbPath, expectedCanonicalDb) === ''
+      : resolvedDbPath === expectedCanonicalDb;
+  if (!isCanonicalDb) {
+    throw new Error('FATAL: Demo mode requires isolated database at database/demo/kotamitra.db');
+  }
+
+  // Step B: Filesystem & realpath validation (only after lexical match).
+  const canonicalDemoDir = path.resolve(rootPath, 'database', 'demo');
+  const resolvedCanonicalDemoDir = fs.existsSync(canonicalDemoDir) ? fs.realpathSync(canonicalDemoDir) : path.resolve(canonicalDemoDir);
+  const demoDbParent = path.dirname(resolvedDbPath);
+  const resolvedDemoDbParent = fs.existsSync(demoDbParent)
+    ? fs.realpathSync(demoDbParent)
+    : path.resolve(demoDbParent);
+  if (
+    process.platform === 'win32'
+      ? path.relative(resolvedDemoDbParent, resolvedCanonicalDemoDir) !== ''
+      : resolvedDemoDbParent !== resolvedCanonicalDemoDir
+  ) {
+    throw new Error('FATAL: Demo mode database parent directory is not the isolated demo directory');
+  }
+  if (fs.existsSync(resolvedDbPath)) {
+    const stat = fs.lstatSync(resolvedDbPath);
+    if (stat.isSymbolicLink()) {
+      throw new Error('FATAL: Demo mode database path must not be a symlink');
+    }
+  }
+
+  // Step C: JSON storage isolation (lexical-first for DATA_FILE, DEMO_DATA_FILE, DEMO_FILE, SESSIONS_FILE).
+  const checkJsonFile = (rawPath, expectedFileName, fileLabel) => {
+    if (rawPath && String(rawPath).trim() !== '') {
+      if (String(rawPath).includes('..')) {
+        throw new Error(`FATAL: Demo mode ${fileLabel} must not contain directory traversal sequences`);
+      }
+      const resolved = path.resolve(String(rawPath));
+      const expected = path.resolve(rootPath, 'database', 'demo', expectedFileName);
+      const isMatch =
+        process.platform === 'win32'
+          ? path.relative(resolved, expected) === ''
+          : resolved === expected;
+      if (!isMatch) {
+        throw new Error(`FATAL: Demo mode ${fileLabel} must be database/demo/${expectedFileName}`);
+      }
+    }
+  };
+
+  checkJsonFile(config.DATA_FILE, 'businesses.json', 'DATA_FILE');
+  checkJsonFile(config.DEMO_DATA_FILE, 'businesses.json', 'DEMO_DATA_FILE');
+  checkJsonFile(config.DEMO_FILE, 'businesses.json', 'DEMO_FILE');
+  checkJsonFile(config.SESSIONS_FILE, 'sessions.json', 'SESSIONS_FILE');
+}
+
+validateDemoIsolation(validatedConfig, process.env.KOTAMITRA_TEST_ROOT || ROOT);
+
 // db handle — initialised after startup dir setup below
 let db = null;
 const sessions = new Map();
@@ -449,11 +523,25 @@ function validateCatalogItemInput(input) {
   let serviceConfig = {};
   if (type === 'service') {
     const cfg = input.serviceConfig && typeof input.serviceConfig === 'object' && !Array.isArray(input.serviceConfig) ? input.serviceConfig : {};
-    const durationMinutes = cfg.durationMinutes === undefined ? 0 : Number(cfg.durationMinutes);
+    const durationMinutes = cfg.durationMinutes === undefined ? 30 : Number(cfg.durationMinutes);
     if (!Number.isInteger(durationMinutes) || durationMinutes < 0 || durationMinutes > 1440) throw validationError('Service duration must be 0 to 1440 minutes');
     const locationType = cfg.locationType === undefined ? 'on_site' : text(cfg.locationType);
     if (!new Set(['on_site', 'doorstep']).has(locationType)) throw validationError('Service location must be on_site or doorstep');
-    serviceConfig = { durationMinutes, locationType, bookingEnabled: Boolean(cfg.bookingEnabled), prepaymentRequired: Boolean(cfg.prepaymentRequired) };
+    const VALID_RATE_TYPES = new Set(['fixed', 'hourly', 'per_session', 'monthly', 'on_request']);
+    const rateType = cfg.rateType === undefined ? 'fixed' : text(cfg.rateType);
+    if (!VALID_RATE_TYPES.has(rateType)) throw validationError('Invalid rate type');
+    const rawServiceAreas = cfg.serviceAreas === undefined ? [] : (Array.isArray(cfg.serviceAreas) ? cfg.serviceAreas : typeof cfg.serviceAreas === 'string' ? cfg.serviceAreas.split(',').map(s => s.trim()).filter(Boolean) : []);
+    if (rawServiceAreas.length > 20) throw validationError('At most 20 service areas allowed');
+    const serviceAreas = rawServiceAreas.map(s => text(s)).filter(Boolean);
+    serviceConfig = { durationMinutes, locationType, rateType, serviceAreas, bookingEnabled: Boolean(cfg.bookingEnabled ?? true), prepaymentRequired: Boolean(cfg.prepaymentRequired) };
+  }
+
+  const attributes = input.attributes && typeof input.attributes === 'object' && !Array.isArray(input.attributes) ? input.attributes : {};
+  const safeAttributes = {};
+  for (const [key, value] of Object.entries(attributes).slice(0, 30)) {
+    const cleanKey = text(key);
+    const cleanValue = text(value);
+    if (cleanKey && cleanKey.length <= 40 && cleanValue !== null && cleanValue.length <= 200) safeAttributes[cleanKey] = cleanValue;
   }
 
   const variants = [];
@@ -512,7 +600,7 @@ function validateCatalogItemInput(input) {
 
   return {
     name, description, price, category, inStock, stockQuantity, trackStock, lowStockThreshold, imageUrl,
-    type, status, sku, barcode, hsnSac, taxPercent, wholesalePrice, bulkPrice, moq, branchId, serviceConfig, variants, media
+    type, status, sku, barcode, hsnSac, taxPercent, wholesalePrice, bulkPrice, moq, branchId, serviceConfig, variants, media, attributes: safeAttributes
   };
 }
 
@@ -544,6 +632,10 @@ if (DB_BACKEND === 'sqlite') {
 
 loadAuthStore();
 
+if (process.env.TEST_EXIT_ON_STARTUP === 'true') {
+  process.exit(0);
+}
+
 function isDemoMode(req, url) {
   if (!req || !url) return validatedConfig.DEMO_MODE;
   return validatedConfig.DEMO_MODE ||
@@ -561,12 +653,12 @@ function getDataFilePath(req, url) {
 }
 
 function readData(req, url) {
-  if (DB_BACKEND === 'sqlite' && db && !isDemoMode(req, url)) {
+  if (DB_BACKEND === 'sqlite' && db) {
     const data = dbAdapter.readData(db);
     data.enquiries = data.enquiries || [];
     return data;
   }
-  // json fallback (also used for demo mode)
+  // json fallback
   const file = getDataFilePath(req, url);
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   data.enquiries = data.enquiries || [];
@@ -574,11 +666,11 @@ function readData(req, url) {
 }
 
 function writeData(data, req, url) {
-  if (DB_BACKEND === 'sqlite' && db && !isDemoMode(req, url)) {
+  if (DB_BACKEND === 'sqlite' && db) {
     dbAdapter.writeData(data, db);
     return;
   }
-  // json fallback (also used for demo mode)
+  // json fallback
   const file = getDataFilePath(req, url);
   if (file === DEFAULT_DATA_FILE && isDemoMode(req, url)) {
     throw new Error('SAFETY ABORT: Attempted to write to real data in Demo Mode!');
@@ -753,6 +845,26 @@ function validateOrderInput(input, data, session) {
   });
 
   return { businessId, customerName, customerPhone, items: validatedItems, totalAmount: calculatedTotal, deliveryAddress };
+}
+const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'ready', 'dispatched', 'delivered', 'cancelled', 'returned'];
+const ORDER_TRANSITIONS = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
+  processing: ['ready', 'cancelled'],
+  ready: ['dispatched', 'cancelled'],
+  dispatched: ['delivered', 'returned'],
+  delivered: ['returned'],
+  cancelled: [],
+  returned: []
+};
+function appendOrderStatus(order, status, actor, reason) {
+  const now = new Date().toISOString();
+  order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  order.statusHistory.push({ status, changedBy: actor, changedAt: now, reason: reason || '' });
+  order.status = status;
+  order.statusChangedBy = actor;
+  order.statusChangedAt = now;
+  order.updatedAt = now;
 }
 function resolveEnquiries(enquiries, businesses) {
   const byId = new Map((Array.isArray(businesses) ? businesses : []).map(business => [String(business.id), business]));
@@ -1027,7 +1139,8 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      const order = { id: crypto.randomUUID(), ...orderInput, status: 'pending', createdAt: new Date().toISOString() };
+      const now = new Date().toISOString();
+      const order = { id: crypto.randomUUID(), ...orderInput, status: 'pending', paymentStatus: 'unpaid', statusHistory: [{ status: 'pending', changedBy: session.phone, changedAt: now, reason: 'Order created' }], createdAt: now, updatedAt: now };
       data.orders.push(order); writeData(data, req, url); return json(res, 201, { order });
     }
     if (req.method === 'GET' && url.pathname === '/api/customer/orders') {
@@ -1135,7 +1248,25 @@ const server = http.createServer(async (req, res) => {
       writeData(data, req, url);
       return json(res, 200, { review });
     }
-    if (req.method === 'PATCH' && url.pathname.startsWith('/api/owner/orders/')) {
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/customer\/orders\/[^\/]+$/)) {
+      const session = requireCustomer(req, res); if (!session) return;
+      const id = url.pathname.split('/').pop();
+      const data = readData(req, url);
+      const order = (data.orders || []).find(item => item.id === id && item.customerPhone === session.phone);
+      if (!order) return json(res, 404, { error: 'Order not found' });
+      return json(res, 200, { order });
+    }
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/orders\/[^\/]+$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const id = url.pathname.split('/').pop();
+      const data = readData(req, url);
+      const order = (data.orders || []).find(item => item.id === id);
+      if (!order) return json(res, 404, { error: 'Order not found' });
+      const business = (data.businesses || []).find(item => item.id === order.businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied: Order does not belong to your business' });
+      return json(res, 200, { order });
+    }
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/owner\/orders\/[^\/]+$/)) {
       const session = requireOwner(req, res); if (!session) return;
       const id = url.pathname.split('/').pop();
       const input = await body(req);
@@ -1144,8 +1275,38 @@ const server = http.createServer(async (req, res) => {
       if (!order) return json(res, 404, { error: 'Order not found' });
       const business = (data.businesses || []).find(item => item.id === order.businessId);
       if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied: Order does not belong to your business' });
-      if (input.status && !['pending', 'confirmed', 'completed', 'cancelled'].includes(input.status)) return json(res, 400, { error: 'Invalid order status' });
-      if (input.status) order.status = input.status;
+      const nextStatus = text(input.status || '');
+      if (!ORDER_STATUSES.includes(nextStatus)) return json(res, 400, { error: 'Invalid order status' });
+      if (nextStatus === order.status) return json(res, 200, { order });
+      if (!(ORDER_TRANSITIONS[order.status] || []).includes(nextStatus)) return json(res, 409, { error: `Invalid transition from ${order.status} to ${nextStatus}` });
+      if (['cancelled', 'returned'].includes(nextStatus) && !text(input.reason)) return json(res, 400, { error: 'A reason is required for cancellation or return' });
+      if (nextStatus === 'dispatched' && !order.fulfilmentWarehouseId) return json(res, 400, { error: 'Select a fulfilment warehouse before dispatch' });
+      if (nextStatus === 'dispatched') {
+        order.carrier = text(input.carrier || '');
+        order.trackingNumber = text(input.trackingNumber || '');
+        order.dispatchedAt = new Date().toISOString();
+      }
+      if (nextStatus === 'delivered') order.deliveredAt = new Date().toISOString();
+      if (nextStatus === 'cancelled') order.cancellationReason = text(input.reason);
+      appendOrderStatus(order, nextStatus, session.phone, text(input.reason || ''));
+      writeData(data, req, url);
+      return json(res, 200, { order });
+    }
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/owner\/orders\/[^\/]+\/fulfilment$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const input = await body(req);
+      const data = readData(req, url);
+      const order = (data.orders || []).find(item => item.id === id);
+      if (!order) return json(res, 404, { error: 'Order not found' });
+      const business = (data.businesses || []).find(item => item.id === order.businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied' });
+      const warehouseId = text(input.warehouseId);
+      const warehouse = (data.warehouses || []).find(w => w.id === warehouseId && w.businessId === order.businessId && w.isActive !== false);
+      if (!warehouse) return json(res, 400, { error: 'Select an active fulfilment warehouse belonging to this business' });
+      if (!['pending', 'confirmed', 'processing', 'ready'].includes(order.status)) return json(res, 409, { error: 'Fulfilment can only be assigned before dispatch' });
+      order.fulfilmentWarehouseId = warehouseId;
       order.updatedAt = new Date().toISOString();
       writeData(data, req, url);
       return json(res, 200, { order });
@@ -1678,6 +1839,69 @@ const server = http.createServer(async (req, res) => {
       return json(res, 201, { warehouse });
     }
 
+    if (req.method === 'PATCH' && url.pathname.match(/^\/api\/owner\/warehouses\/[^\/]+$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const warehouseId = parts[parts.length - 1];
+      const input = await body(req);
+      const data = readData(req, url);
+      const warehouse = (data.warehouses || []).find(w => w.id === warehouseId);
+      if (!warehouse) return json(res, 404, { error: 'Warehouse not found' });
+      const business = (data.businesses || []).find(b => b.id === warehouse.businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this warehouse' });
+
+      const name = text(input.name);
+      if (name !== undefined && (!name || name.length < 2 || name.length > 100)) {
+        return json(res, 400, { error: 'Warehouse name must be 2 to 100 characters' });
+      }
+      const code = text(input.code);
+      if (code !== undefined) {
+        data.warehouses = data.warehouses || [];
+        const dup = data.warehouses.find(w => w.businessId === warehouse.businessId && w.code === code && w.id !== warehouseId);
+        if (dup) return json(res, 400, { error: 'Warehouse code already in use' });
+      }
+
+      warehouse.name = name !== undefined ? name : warehouse.name;
+      warehouse.code = code !== undefined ? code : warehouse.code;
+      warehouse.address = text(input.address) !== undefined ? text(input.address) : warehouse.address;
+      warehouse.city = text(input.city) !== undefined ? text(input.city) : warehouse.city;
+      warehouse.state = text(input.state) !== undefined ? text(input.state) : warehouse.state;
+      warehouse.branchId = text(input.branchId) !== undefined ? text(input.branchId) : warehouse.branchId;
+      if (typeof input.isActive === 'boolean') warehouse.isActive = input.isActive;
+      if (typeof input.isDefault === 'boolean') {
+        warehouse.isDefault = input.isDefault;
+        if (input.isDefault) {
+          data.warehouses.forEach(w => { if (w.businessId === warehouse.businessId && w.id !== warehouseId) w.isDefault = false; });
+        }
+      }
+      warehouse.updatedAt = new Date().toISOString();
+
+      writeData(data, req, url);
+      return json(res, 200, { warehouse });
+    }
+
+    if (req.method === 'DELETE' && url.pathname.match(/^\/api\/owner\/warehouses\/[^\/]+$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const warehouseId = parts[parts.length - 1];
+      const data = readData(req, url);
+      const warehouse = (data.warehouses || []).find(w => w.id === warehouseId);
+      if (!warehouse) return json(res, 404, { error: 'Warehouse not found' });
+      const business = (data.businesses || []).find(b => b.id === warehouse.businessId);
+      if (!business || business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this warehouse' });
+
+      data.inventoryBalances = data.inventoryBalances || [];
+      const hasStock = data.inventoryBalances.some(ib => ib.warehouseId === warehouseId && (ib.onHand || 0) > 0);
+      if (hasStock) {
+        return json(res, 400, { error: 'Cannot deactivate warehouse with existing stock. Move or adjust stock first.' });
+      }
+
+      warehouse.isActive = false;
+      warehouse.deactivatedAt = new Date().toISOString();
+      writeData(data, req, url);
+      return json(res, 200, { warehouse });
+    }
+
     if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/warehouses\/[^\/]+\/locations$/)) {
       const session = requireOwner(req, res); if (!session) return;
       const parts = url.pathname.split('/');
@@ -2042,6 +2266,20 @@ const server = http.createServer(async (req, res) => {
       return json(res, 201, { branch });
     }
 
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/branches$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+
+      data.branches = data.branches || [];
+      const branches = data.branches.filter(b => b.parentBusinessId === id);
+      return json(res, 200, { branches });
+    }
+
     if (req.method === 'PATCH' && url.pathname.match(/^\/api\/admin\/documents\/[^\/]+\/review$/)) {
       if (!requireAdmin(req, res)) return;
       const parts = url.pathname.split('/');
@@ -2080,6 +2318,29 @@ const server = http.createServer(async (req, res) => {
       if (business.operatingHours && Object.keys(business.operatingHours).length > 0) score += 20; else missing.push('Operating hours');
 
       return json(res, 200, { completionScore: Math.min(100, score), missingFields: missing });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/profile$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+      return json(res, 200, { business });
+    }
+
+    if (req.method === 'GET' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/kyc$/)) {
+      const session = requireOwner(req, res); if (!session) return;
+      const parts = url.pathname.split('/');
+      const id = parts[parts.length - 2];
+      const data = readData(req, url);
+      const business = (data.businesses || []).find(item => item.id === id);
+      if (!business) return json(res, 404, { error: 'Business not found' });
+      if (business.phone !== session.phone) return json(res, 403, { error: 'Access denied: You do not own this business' });
+      const documents = (data.businessDocuments || []).filter(d => d.ownerPhone === session.phone && (!d.businessId || d.businessId === id));
+      return json(res, 200, { documents });
     }
 
     if (req.method === 'PUT' && url.pathname.match(/^\/api\/owner\/businesses\/[^\/]+\/notifications$/)) {
@@ -2346,7 +2607,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 assertOtpProviderConfiguration();
-server.listen(PORT, '127.0.0.1', () => console.log(`KotaMitra backend running at http://127.0.0.1:${PORT}`));
+server.listen(PORT, '127.0.0.1', () => console.log(`KotaMitra backend running at http://127.0.0.1:${server.address().port}`));
 
 function handleShutdown(signal) {
   server.close(() => {
@@ -2357,4 +2618,4 @@ function handleShutdown(signal) {
 process.on('SIGTERM', () => handleShutdown('SIGTERM'));
 process.on('SIGINT', () => handleShutdown('SIGINT'));
 
-module.exports = { server };
+module.exports = { server, validateDemoIsolation };

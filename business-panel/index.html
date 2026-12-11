@@ -77,7 +77,7 @@
   <!-- Topbar -->
   <header class="topbar">
     <div class="topbar-left">
-      <button class="btn-icon" id="sidebarToggle" aria-label="Toggle sidebar" style="display:none;margin-right:8px;">☰</button>
+      <button class="btn-icon sidebar-toggle-btn" id="sidebarToggle" aria-label="Toggle navigation menu" aria-expanded="false" hidden>☰</button>
       <a class="brand" href="#dashboard" aria-label="ZAROORAT Business home">
         <svg class="brand-logo" width="26" height="26" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <rect width="36" height="36" rx="12" fill="url(#z-grad-bp)"/>
@@ -92,14 +92,36 @@
         </svg>
         <span>ZARO<span>ORAT</span></span><small>BUSINESS</small>
       </a>
+      <!-- Business Switcher -->
+      <div class="business-switcher" id="businessSwitcher" hidden style="margin-left:var(--bp-space-6);display:flex;align-items:center;gap:var(--bp-space-3);font:var(--bp-font-weight-semibold) var(--bp-text-sm);color:var(--bp-text-muted);">
+        <span class="business-switcher-label" style="font-size:var(--bp-text-xs);color:var(--bp-text-secondary);">Working as:</span>
+        <select id="businessSwitchSelect" aria-label="Active business" style="padding:var(--bp-space-2) var(--bp-space-4);background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);color:var(--bp-text-main);font:inherit;">
+          <option value="">Select business</option>
+        </select>
+      </div>
     </div>
     <div class="topbar-right">
-      <a href="../customer-site/index.html" class="btn-ghost btn-sm">← Customer Site</a>
-      <button class="btn-icon" id="userMenuBtn" aria-label="Account menu">⋮</button>
+      <a href="../customer-site/index.html" class="btn-ghost btn-sm topbar-customer-link">← Customer Site</a>
+      <div class="account-menu-wrap" id="accountMenuWrap" hidden>
+        <button class="btn-icon" id="userMenuBtn" aria-label="Account menu" aria-expanded="false" aria-haspopup="true">
+          <span class="avatar-dot" id="userAvatarInitial">O</span>
+        </button>
+        <div class="account-dropdown" id="accountDropdown" role="menu" hidden>
+          <div class="account-dropdown-header">
+            <div class="account-role-badge">Owner Account</div>
+            <div class="account-phone" id="accountMenuPhone">+91 —</div>
+            <div class="account-biz-count" id="accountMenuBizCount">0 Businesses</div>
+          </div>
+          <div class="account-dropdown-divider"></div>
+          <button type="button" class="account-dropdown-item" id="accountRefreshBtn" role="menuitem">↻ Refresh Data</button>
+          <button type="button" class="account-dropdown-item danger" id="accountLogoutBtn" role="menuitem">Log out</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <div class="page-wrapper">
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-inner">
@@ -112,6 +134,14 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h10v10H7z"/><path d="M7 7l10 10"/></svg>
             Catalog
           </button>
+          <button class="sidebar-item" id="navOrders">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8L12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/></svg>
+            Orders &amp; Fulfilment
+          </button>
+          <button class="sidebar-item" id="navProfile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            Profile &amp; KYC
+          </button>
           <button class="sidebar-item" id="navRegister">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
             Add Business
@@ -119,6 +149,22 @@
           <button class="sidebar-item" id="navBilling">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
             Billing
+          </button>
+          <button class="sidebar-item" id="navInventory">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><path d="M21 14v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7"/></svg>
+            Inventory
+          </button>
+          <button class="sidebar-item" id="navWarehouses">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h20v10H2z"/><path d="M3 6h18v6H3z"/></svg>
+            Warehouses
+          </button>
+          <button class="sidebar-item" id="navAppointments">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Appointments
+          </button>
+          <button class="sidebar-item" id="navCrm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            CRM
           </button>
         </nav>
         <div class="sidebar-divider"></div>
@@ -131,6 +177,20 @@
     <!-- Page Content -->
     <main class="page-content">
       <div class="page">
+        <!-- Orders Section -->
+        <section id="orders-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">ORDERS & FULFILMENT</span>
+              <h2>Order Management</h2>
+            </div>
+          </div>
+          <div class="sheet-body">
+            <div id="orders-content"></div>
+            <div class="form-message" id="ordersMessage" role="status"></div>
+          </div>
+        </section>
+
         <!-- Billing Section -->
         <section id="billing-section" class="sheet" hidden>
           <div class="sheet-header">
@@ -183,6 +243,188 @@
           </div>
         </section>
 
+        <!-- Profile & KYC Section -->
+        <section id="profile-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">BUSINESS MANAGEMENT</span>
+              <h2>Profile, Hours &amp; Verification</h2>
+            </div>
+            <div id="profileCompletionBadge" class="profile-score-badge" style="display:flex;align-items:center;gap:8px;padding:6px 14px;background:var(--bp-bg-elevated);border:1px solid var(--bp-border);border-radius:var(--bp-radius-full);font-size:var(--bp-text-xs);font-weight:var(--bp-font-weight-semibold);">
+              <span>Profile Score:</span>
+              <span id="profileScoreValue" style="color:var(--bp-primary);font-weight:var(--bp-font-weight-bold);">0%</span>
+            </div>
+          </div>
+          <div class="sheet-body">
+            <!-- Navigation Sub-Tabs -->
+            <div class="profile-subtabs" style="display:flex;gap:8px;border-bottom:1px solid var(--bp-border);margin-bottom:24px;overflow-x:auto;padding-bottom:2px;">
+              <button type="button" class="profile-tab-btn active" data-tab="general" style="padding:8px 16px;background:none;border:none;border-bottom:2px solid var(--bp-primary);font-weight:var(--bp-font-weight-semibold);color:var(--bp-text-main);cursor:pointer;">General &amp; Branding</button>
+              <button type="button" class="profile-tab-btn" data-tab="hours" style="padding:8px 16px;background:none;border:none;border-bottom:2px solid transparent;font-weight:var(--bp-font-weight-medium);color:var(--bp-text-muted);cursor:pointer;">Operating Hours</button>
+              <button type="button" class="profile-tab-btn" data-tab="branches" style="padding:8px 16px;background:none;border:none;border-bottom:2px solid transparent;font-weight:var(--bp-font-weight-medium);color:var(--bp-text-muted);cursor:pointer;">Branches &amp; Outlets</button>
+              <button type="button" class="profile-tab-btn" data-tab="kyc" style="padding:8px 16px;background:none;border:none;border-bottom:2px solid transparent;font-weight:var(--bp-font-weight-medium);color:var(--bp-text-muted);cursor:pointer;">KYC &amp; Documents</button>
+              <button type="button" class="profile-tab-btn" data-tab="notifications" style="padding:8px 16px;background:none;border:none;border-bottom:2px solid transparent;font-weight:var(--bp-font-weight-medium);color:var(--bp-text-muted);cursor:pointer;">Notifications</button>
+            </div>
+
+            <!-- Tab 1: General & Branding -->
+            <div class="profile-tab-pane" id="profileTabGeneral">
+              <form id="profileGeneralForm">
+                <div class="form-grid">
+                  <label class="wide input-label">Business Name
+                    <input type="text" name="name" id="profileName" disabled style="background:var(--bp-bg-hover);cursor:not-allowed;">
+                  </label>
+                  <label class="input-label">Category
+                    <input type="text" name="category" id="profileCategory" disabled style="background:var(--bp-bg-hover);cursor:not-allowed;">
+                  </label>
+                  <label class="input-label">Phone
+                    <input type="text" name="phone" id="profilePhone" disabled style="background:var(--bp-bg-hover);cursor:not-allowed;">
+                  </label>
+                  <label class="wide input-label">Address
+                    <input type="text" name="address" id="profileAddress" disabled style="background:var(--bp-bg-hover);cursor:not-allowed;">
+                  </label>
+                  <label class="wide input-label">Website URL
+                    <input type="url" name="website" id="profileWebsite" placeholder="https://yourbusiness.example.com">
+                  </label>
+                  <label class="input-label">Instagram Handle
+                    <input type="text" name="instagram" id="profileInstagram" placeholder="username">
+                  </label>
+                  <label class="input-label">Facebook Page / Handle
+                    <input type="text" name="facebook" id="profileFacebook" placeholder="page_name">
+                  </label>
+                  <label class="input-label">Logo Image URL
+                    <div style="display:flex;gap:8px;">
+                      <input type="text" name="logoUrl" id="profileLogoUrl" placeholder="/uploads/... or https://..." style="flex:1;">
+                      <label class="btn-ghost btn-sm" style="cursor:pointer;display:flex;align-items:center;">
+                        Upload <input type="file" id="profileLogoFile" accept="image/jpeg,image/png,image/webp" hidden>
+                      </label>
+                    </div>
+                  </label>
+                  <label class="input-label">Cover Banner URL
+                    <div style="display:flex;gap:8px;">
+                      <input type="text" name="coverUrl" id="profileCoverUrl" placeholder="/uploads/... or https://..." style="flex:1;">
+                      <label class="btn-ghost btn-sm" style="cursor:pointer;display:flex;align-items:center;">
+                        Upload <input type="file" id="profileCoverFile" accept="image/jpeg,image/png,image/webp" hidden>
+                      </label>
+                    </div>
+                  </label>
+                </div>
+                <div style="margin-top:20px;display:flex;justify-content:flex-end;">
+                  <button type="submit" class="btn-primary" id="saveProfileBtn">Save Profile Changes</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Tab 2: Operating Hours & Holidays -->
+            <div class="profile-tab-pane" id="profileTabHours" hidden>
+              <form id="profileHoursForm">
+                <p style="font-size:var(--bp-text-sm);color:var(--bp-text-muted);margin-bottom:16px;">Set structured opening &amp; closing times for each day of the week, plus holiday exceptions.</p>
+                <div id="weeklyHoursTable" style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+                  <!-- Dynamically rendered Mon-Sun rows -->
+                </div>
+                <div style="margin-top:20px;">
+                  <h4 style="font-size:var(--bp-text-sm);font-weight:var(--bp-font-weight-semibold);margin-bottom:8px;">Holiday Closures</h4>
+                  <div style="display:flex;gap:8px;margin-bottom:12px;">
+                    <input type="date" id="holidayDateInput" style="padding:8px 12px;border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);background:var(--bp-bg-input);color:var(--bp-text-main);">
+                    <button type="button" class="btn-ghost btn-sm" id="addHolidayBtn">+ Add Holiday</button>
+                  </div>
+                  <div id="holidaysList" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+                </div>
+                <div style="margin-top:24px;display:flex;justify-content:flex-end;">
+                  <button type="submit" class="btn-primary" id="saveHoursBtn">Save Operating Hours</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Tab 3: Branches & Outlets -->
+            <div class="profile-tab-pane" id="profileTabBranches" hidden>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <p style="font-size:var(--bp-text-sm);color:var(--bp-text-muted);margin:0;">Manage secondary branch locations under your business account.</p>
+                <button type="button" class="btn-primary btn-sm" id="openAddBranchModalBtn">+ Add New Branch</button>
+              </div>
+              <div id="branchesListContainer"></div>
+
+              <!-- Add Branch Form Container -->
+              <div id="addBranchModal" hidden style="margin-top:20px;padding:20px;background:var(--bp-bg-elevated);border:1px solid var(--bp-border);border-radius:var(--bp-radius-lg);">
+                <h3 style="margin-top:0;font-size:var(--bp-text-md);">Register New Branch Outlet</h3>
+                <form id="newBranchForm">
+                  <div class="form-grid">
+                    <label class="wide input-label">Branch Name *<input type="text" name="branchName" required placeholder="e.g. Vigyan Nagar Branch"></label>
+                    <label class="input-label">State *
+                      <select name="branchState" id="branchStateSelect" required style="width:100%;padding:10px;background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);color:var(--bp-text-main);"></select>
+                    </label>
+                    <label class="input-label">City *
+                      <select name="branchCity" id="branchCitySelect" required style="width:100%;padding:10px;background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);color:var(--bp-text-main);"></select>
+                    </label>
+                    <label class="input-label">Area / Locality *
+                      <select name="branchArea" id="branchAreaSelect" required style="width:100%;padding:10px;background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);color:var(--bp-text-main);"></select>
+                    </label>
+                    <label class="input-label">Branch Mobile Number *
+                      <input type="tel" name="branchPhone" required placeholder="10-digit number" maxlength="10">
+                    </label>
+                    <label class="wide input-label">Full Address *
+                      <input type="text" name="branchAddress" required placeholder="Shop number, street, landmark">
+                    </label>
+                  </div>
+                  <div style="margin-top:16px;display:flex;justify-content:flex-end;gap:10px;">
+                    <button type="button" class="btn-ghost btn-sm" id="cancelAddBranchBtn">Cancel</button>
+                    <button type="submit" class="btn-primary btn-sm" id="submitBranchBtn">Create Branch</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- Tab 4: KYC & Documents -->
+            <div class="profile-tab-pane" id="profileTabKyc" hidden>
+              <div style="background:var(--bp-bg-card);border:1px solid var(--bp-border);border-radius:var(--bp-radius-lg);padding:20px;margin-bottom:20px;">
+                <h3 style="margin-top:0;font-size:var(--bp-text-md);">Upload Verification Documents</h3>
+                <p style="font-size:var(--bp-text-sm);color:var(--bp-text-muted);margin-bottom:16px;">Verified businesses receive a trusted blue badge, higher discovery ranking, and expedited approval.</p>
+                <form id="profileKycUploadForm" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+                  <label class="input-label" style="min-width:180px;">Document Type
+                    <select id="profileKycDocType" style="width:100%;padding:10px;border-radius:var(--bp-radius-md);border:1px solid var(--bp-border);background:var(--bp-bg-input);color:var(--bp-text-main);">
+                      <option value="gstin">GSTIN Certificate</option>
+                      <option value="license">Trade License / Shop Act</option>
+                      <option value="pan">Business PAN Card</option>
+                      <option value="other">Other Official Document</option>
+                    </select>
+                  </label>
+                  <label class="input-label" style="flex:1;min-width:240px;">Select File (PDF, PNG, JPEG up to 5MB)
+                    <input type="file" id="profileKycFileInput" accept=".pdf,.png,.jpg,.jpeg" required style="width:100%;padding:8px;border:1px dashed var(--bp-border);border-radius:var(--bp-radius-md);">
+                  </label>
+                  <button type="submit" class="btn-primary" id="profileKycUploadBtn">Upload Document</button>
+                </form>
+              </div>
+              <div id="profileKycStatusContainer">
+                <h4 style="font-size:var(--bp-text-sm);margin-bottom:10px;">Submitted Documents</h4>
+                <div id="profileKycList"></div>
+              </div>
+            </div>
+
+            <!-- Tab 5: Notification Preferences -->
+            <div class="profile-tab-pane" id="profileTabNotifications" hidden>
+              <form id="profileNotificationsForm" style="max-width:480px;">
+                <p style="font-size:var(--bp-text-sm);color:var(--bp-text-muted);margin-bottom:20px;">Choose how you want to receive new customer enquiry and order alerts.</p>
+                <div style="display:flex;flex-direction:column;gap:14px;">
+                  <label style="display:flex;align-items:center;gap:12px;cursor:pointer;font-size:var(--bp-text-sm);">
+                    <input type="checkbox" id="notifWhatsapp" style="width:18px;height:18px;accent-color:var(--bp-primary);">
+                    <span><b>WhatsApp Alerts</b> — Instant alerts on your registered WhatsApp</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:12px;cursor:pointer;font-size:var(--bp-text-sm);">
+                    <input type="checkbox" id="notifSms" style="width:18px;height:18px;accent-color:var(--bp-primary);">
+                    <span><b>SMS Alerts</b> — Text message for critical order and claim updates</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:12px;cursor:pointer;font-size:var(--bp-text-sm);">
+                    <input type="checkbox" id="notifEmail" style="width:18px;height:18px;accent-color:var(--bp-primary);">
+                    <span><b>Email Digests</b> — Daily summaries and platform announcements</span>
+                  </label>
+                </div>
+                <div style="margin-top:24px;">
+                  <button type="submit" class="btn-primary" id="saveNotificationsBtn">Save Preferences</button>
+                </div>
+              </form>
+            </div>
+            <div class="form-message" id="profileMessage" role="status" style="margin-top:16px;"></div>
+          </div>
+        </section>
+
         <!-- Catalog Section -->
         <section id="catalog-section" class="sheet" hidden>
           <div class="sheet-header">
@@ -199,6 +441,19 @@
                 </select>
               </label>
             </div>
+            <div id="catalog-controls" style="margin-bottom:var(--bp-space-5);display:flex;gap:var(--bp-space-3);align-items:center;flex-wrap:wrap;">
+              <input type="text" id="catalogSearchInput" placeholder="Search catalog..." style="padding:var(--bp-space-2) var(--bp-space-4);background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);min-width:200px;">
+              <select id="catalogTypeFilter" style="padding:var(--bp-space-2) var(--bp-space-4);background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);">
+                <option value="all">All Items</option>
+                <option value="goods">Goods / Products</option>
+                <option value="service">Services</option>
+              </select>
+              <select id="catalogCategoryFilter" style="padding:var(--bp-space-2) var(--bp-space-4);background:var(--bp-bg-input);border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);">
+                <option value="all">All Categories</option>
+              </select>
+              <div id="catalogResultCount" style="font-size:var(--bp-text-xs);color:var(--bp-text-muted);margin-left:auto;"></div>
+            </div>
+            <div id="catalogPagination" style="margin-top:var(--bp-space-4);display:flex;justify-content:center;gap:var(--bp-space-2);align-items:center;"></div>
             <div id="catalog-content" hidden>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--bp-space-5);">
                 <h3 style="margin:0;font-size:var(--bp-text-lg);font-family:var(--bp-font-display);" id="catalogBizTitle"></h3>
@@ -379,36 +634,87 @@
             </form>
           </div>
         </section>
+
+        <!-- Inventory & Stock Movement Section -->
+        <section id="inventory-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">INVENTORY</span>
+              <h2>Stock &amp; Warehouse Movements</h2>
+            </div>
+            <button class="btn-primary btn-sm" id="addMovementBtn">+ Record Movement</button>
+          </div>
+          <div class="sheet-body">
+            <div id="inventory-content"></div>
+            <div class="form-message" id="inventoryMessage" role="status"></div>
+          </div>
+        </section>
+
+        <!-- Warehouse Management Section -->
+        <section id="warehouses-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">WAREHOUSES</span>
+              <h2>Warehouse Management</h2>
+            </div>
+            <button class="btn-primary btn-sm" id="addWarehouseBtn">+ Add Warehouse</button>
+          </div>
+          <div class="sheet-body">
+            <div id="warehouseMessage" class="form-message" role="status"></div>
+            <div style="display:flex;gap:var(--bp-space-4);margin-bottom:var(--bp-space-6);flex-wrap:wrap;">
+              <input type="search" id="warehouseSearch" placeholder="Search by name, code or city" style="padding:10px 14px;border:1px solid var(--bp-border);border-radius:var(--bp-radius-md);background:var(--bp-bg-input);color:var(--bp-text-main);flex:1;min-width:240px;">
+              <button type="button" id="refreshWarehousesBtn" class="btn-ghost btn-sm" style="display:inline-flex;align-items:center;gap:6px;">↻ Refresh</button>
+            </div>
+            <div id="warehouseList"></div>
+            <div id="warehouseFormContainer"></div>
+          </div>
+        </section>
+
+        <!-- Appointments Calendar Section -->
+        <section id="appointments-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">APPOINTMENTS</span>
+              <h2>Appointments Calendar</h2>
+            </div>
+            <button class="btn-primary btn-sm" id="bookAppointmentBtn">+ Book Appointment</button>
+          </div>
+          <div class="sheet-body">
+            <div id="appointments-content"></div>
+            <div class="form-message" id="appointmentsMessage" role="status"></div>
+          </div>
+        </section>
+
+        <!-- CRM Customer 360 Section -->
+        <section id="crm-section" class="sheet" hidden>
+          <div class="sheet-header">
+            <div class="section-meta">
+              <span class="section-eyebrow">CRM</span>
+              <h2>Customer 360</h2>
+            </div>
+          </div>
+          <div class="sheet-body">
+            <div id="crm-content"></div>
+            <div class="form-message" id="crmMessage" role="status"></div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
 
-  <!-- Unified Auth Modal -->
-  <div class="modal-backdrop" id="authBackdrop" hidden>
-    <div class="modal" id="authModal">
-      <button class="modal-close" id="authClose">×</button>
-      <div id="authContent">
-        <div class="modal-icon">👤</div>
-        <h2 id="authTitle">Sign In / Register</h2>
-        <p>Enter your mobile number to get started.</p>
-        <form id="authForm">
-          <label class="input-label" style="text-align: left; display: block; margin-bottom: 15px;">
-            Mobile Number
-            <input type="tel" name="phone" id="authPhone" required placeholder="10 digit number" maxlength="10" style="width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid var(--bp-border); background: var(--bp-bg-input); color: var(--bp-text-main);">
-          </label>
-          <div id="otpField" hidden style="margin-bottom: 15px;">
-             <label class="input-label" style="text-align: left; display: block;">
-               OTP
-               <input type="text" name="otp" id="authOtp" placeholder="6-digit code" style="width: 100%; padding: 10px; margin-top: 5px; border-radius: 8px; border: 1px solid var(--bp-border); background: var(--bp-bg-input); color: var(--bp-text-main);">
-             </label>
-          </div>
-          <button class="btn-primary" type="submit" id="authSubmit" style="width: 100%;">Request OTP</button>
-        </form>
-      </div>
+  <!-- Order Detail & Fulfilment Modal -->
+  <div id="orderDetailModal" class="modal-backdrop" hidden style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);display:none;align-items:center;justify-content:center;z-index:999;padding:var(--bp-space-4);">
+    <div class="modal-content" style="background:var(--bp-bg-card);border:1px solid var(--bp-border);border-radius:var(--bp-radius-xl);width:100%;max-width:760px;max-height:90vh;overflow-y:auto;padding:var(--bp-space-6);box-shadow:var(--bp-shadow-lg);">
+      <div id="orderDetailContent"></div>
     </div>
   </div>
 
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="ui.js"></script>
+  <script src="orders-controller.js"></script>
   <script src="script.js"></script>
   <script src="wizard.js"></script>
+  <script src="profile-controller.js"></script>
 </body>
 </html>

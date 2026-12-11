@@ -16,7 +16,7 @@ const saveExitBtn = document.getElementById('saveExitBtn');
 async function initWizard() {
   // Load categories meta from categories.json or fallback
   try {
-    const res = await fetch('/database/categories.json');
+    const res = await fetch('/api/categories');
     const data = await res.json();
     categoriesMetaData = data.categories || [];
   } catch (e) {

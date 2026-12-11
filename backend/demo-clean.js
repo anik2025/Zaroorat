@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DEMO_DIR = path.join(__dirname, '..', 'database', 'demo');
+const DEMO_DB_PATH = path.join(DEMO_DIR, 'kotamitra.db');
 const REAL_DATA_FILE = path.join(__dirname, '..', 'database', 'data', 'businesses.json');
 
 function cleanDemoData() {

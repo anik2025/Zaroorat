@@ -1,6 +1,9 @@
 const path = require('node:path');
 
-const ROOT = path.resolve(__dirname, '..');
+const REPOSITORY_ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(process.env.NODE_ENV === 'test' && process.env.KOTAMITRA_TEST_ROOT
+  ? process.env.KOTAMITRA_TEST_ROOT
+  : REPOSITORY_ROOT);
 const DATA_DIR = path.join(ROOT, 'database', 'data');
 const DEFAULT_DATA_FILE = path.join(DATA_DIR, 'businesses.json');
 const DEFAULT_DB_PATH = path.join(DATA_DIR, 'kotamitra.db');
@@ -68,7 +71,7 @@ function validateConfig() {
     NODE_ENV: nodeEnv,
     PORT: Number(env.PORT || DEFAULT_CONFIG.PORT),
     DB_BACKEND: env.KOTAMITRA_DB_BACKEND || (env.KOTAMITRA_DATA_FILE ? 'json' : DEFAULT_CONFIG.DB_BACKEND),
-    DB_PATH: env.KOTAMITRA_DB_PATH || DEFAULT_CONFIG.DB_PATH,
+    DB_PATH: env.KOTAMITRA_DB_PATH !== undefined ? env.KOTAMITRA_DB_PATH : DEFAULT_CONFIG.DB_PATH,
     DATA_FILE: env.KOTAMITRA_DATA_FILE || DEFAULT_CONFIG.DATA_FILE,
     DEMO_DATA_FILE: env.KOTAMITRA_DEMO_DATA_FILE || DEFAULT_CONFIG.DEMO_DATA_FILE,
     DEMO_FILE: DEFAULT_CONFIG.DEMO_FILE,

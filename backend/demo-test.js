@@ -7,7 +7,14 @@ const port = 4200;
 const base = `http://localhost:${port}`;
 // Set demo mode environment variable
 const server = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
-  env: { ...process.env, PORT: String(port), KOTAMITRA_DEMO_MODE: 'true' },
+  env: {
+    ...process.env,
+    PORT: String(port),
+    KOTAMITRA_DEMO_MODE: 'true',
+    KOTAMITRA_DB_PATH: 'database/demo/kotamitra.db',
+    KOTAMITRA_DATA_FILE: 'database/demo/businesses.json',
+    KOTAMITRA_SESSIONS_FILE: 'database/demo/sessions.json'
+  },
   stdio: 'ignore'
 });
 

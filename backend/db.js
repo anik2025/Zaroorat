@@ -97,6 +97,16 @@ function readData(db) {
     totalAmount: r.total_amount,
     deliveryAddress: r.delivery_address,
     status: r.status,
+    paymentStatus: r.payment_status || 'unpaid',
+    statusHistory: p(r.status_history) || [],
+    fulfilmentWarehouseId: r.fulfilment_warehouse_id || undefined,
+    carrier: r.carrier || undefined,
+    trackingNumber: r.tracking_number || undefined,
+    dispatchedAt: r.dispatched_at || undefined,
+    deliveredAt: r.delivered_at || undefined,
+    cancellationReason: r.cancellation_reason || undefined,
+    statusChangedBy: r.status_changed_by || undefined,
+    statusChangedAt: r.status_changed_at || undefined,
     createdAt: r.created_at,
     updatedAt: r.updated_at || undefined
   }));
@@ -582,8 +592,10 @@ function writeData(data, db) {
 
   const upsertOrder = db.prepare(`INSERT OR REPLACE INTO orders
     (id, business_id, customer_name, customer_phone, items, total_amount,
-     delivery_address, status, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?)`);
+     delivery_address, status, payment_status, status_history, fulfilment_warehouse_id,
+     carrier, tracking_number, dispatched_at, delivered_at, cancellation_reason,
+     status_changed_by, status_changed_at, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
   const upsertReview = db.prepare(`INSERT OR REPLACE INTO reviews
     (id, business_id, customer_phone, rating, comment, status, created_at, updated_at)
@@ -825,6 +837,9 @@ function writeData(data, db) {
     for (const o of (data.orders || [])) {
       upsertOrder.run(o.id, o.businessId, o.customerName, o.customerPhone,
         j(o.items || []), o.totalAmount, o.deliveryAddress, o.status,
+        o.paymentStatus || 'unpaid', j(o.statusHistory || []), o.fulfilmentWarehouseId || null,
+        o.carrier || null, o.trackingNumber || null, o.dispatchedAt || null, o.deliveredAt || null,
+        o.cancellationReason || null, o.statusChangedBy || null, o.statusChangedAt || null,
         o.createdAt, o.updatedAt || null);
     }
     for (const r of (data.reviews || [])) {
