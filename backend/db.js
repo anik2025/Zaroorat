@@ -303,7 +303,12 @@ function readData(db) {
     email: r.email || '',
     address: r.address || '',
     gstin: r.gstin || '',
-    createdAt: r.created_at
+    supplierCode: r.supplier_code || '',
+    notes: r.notes || '',
+    isActive: r.is_active === undefined || r.is_active === null ? true : unbool(r.is_active),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at || undefined,
+    deactivatedAt: r.deactivated_at || undefined
   }));
 
   const purchaseOrders = db.prepare('SELECT * FROM purchase_orders').all().map(r => ({
@@ -313,9 +318,20 @@ function readData(db) {
     warehouseId: r.warehouse_id,
     poNumber: r.po_number,
     status: r.status || 'draft',
+    subtotal: Number(r.subtotal) || 0,
+    discountTotal: Number(r.discount_total) || 0,
+    taxTotal: Number(r.tax_total) || 0,
     totalAmount: Number(r.total_amount) || 0,
     expectedDeliveryDate: r.expected_delivery_date || '',
+    supplierReference: r.supplier_reference || '',
     notes: r.notes || '',
+    supplierSnapshot: p(r.supplier_snapshot) || {},
+    warehouseSnapshot: p(r.warehouse_snapshot) || {},
+    statusHistory: p(r.status_history) || [],
+    submittedAt: r.submitted_at || undefined,
+    approvedAt: r.approved_at || undefined,
+    cancelledAt: r.cancelled_at || undefined,
+    cancellationReason: r.cancellation_reason || '',
     createdBy: r.created_by || '',
     createdAt: r.created_at,
     updatedAt: r.updated_at || undefined
@@ -326,9 +342,18 @@ function readData(db) {
     poId: r.po_id,
     itemId: r.item_id,
     variantId: r.variant_id || '',
+    itemName: r.item_name || '',
+    variantName: r.variant_name || '',
+    sku: r.sku || '',
     quantityOrdered: Number(r.quantity_ordered) || 0,
     quantityReceived: Number(r.quantity_received) || 0,
+    quantityDamaged: Number(r.quantity_damaged) || 0,
+    quantityRejected: Number(r.quantity_rejected) || 0,
     unitPrice: Number(r.unit_price) || 0,
+    discountPercent: Number(r.discount_percent) || 0,
+    discountAmount: Number(r.discount_amount) || 0,
+    taxPercent: Number(r.tax_percent) || 0,
+    taxAmount: Number(r.tax_amount) || 0,
     totalPrice: Number(r.total_price) || 0,
     uom: r.uom || 'piece'
   }));
@@ -337,9 +362,12 @@ function readData(db) {
     id: r.id,
     businessId: r.business_id,
     poId: r.po_id || '',
+    supplierId: r.supplier_id || '',
     warehouseId: r.warehouse_id,
     grnNumber: r.grn_number,
     challanNumber: r.challan_number || '',
+    status: r.status || 'posted',
+    idempotencyKey: r.idempotency_key || '',
     receivedBy: r.received_by || '',
     notes: r.notes || '',
     createdAt: r.created_at
@@ -348,13 +376,19 @@ function readData(db) {
   const goodsReceiptItems = db.prepare('SELECT * FROM goods_receipt_items').all().map(r => ({
     id: r.id,
     grnId: r.grn_id,
+    poItemId: r.po_item_id || '',
     itemId: r.item_id,
     variantId: r.variant_id || '',
+    itemName: r.item_name || '',
+    variantName: r.variant_name || '',
     quantityAccepted: Number(r.quantity_accepted) || 0,
+    quantityDamaged: Number(r.quantity_damaged) || 0,
     quantityRejected: Number(r.quantity_rejected) || 0,
+    rejectionReason: r.rejection_reason || '',
     unitCost: Number(r.unit_cost) || 0,
     batchNumber: r.batch_number || '',
     expiryDate: r.expiry_date || '',
+    movementId: r.movement_id || '',
     uom: r.uom || 'piece'
   }));
 
@@ -723,39 +757,66 @@ function writeData(data, db) {
     }
 
     const upsertSupplier = db.prepare(`INSERT OR REPLACE INTO suppliers
-      (id, business_id, name, contact_person, phone, email, address, gstin, created_at)
-      VALUES (?,?,?,?,?,?,?,?,?)`);
+      (id, business_id, name, contact_person, phone, email, address, gstin, supplier_code, notes, is_active, created_at, updated_at, deactivated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const upsertPO = db.prepare(`INSERT OR REPLACE INTO purchase_orders
-      (id, business_id, supplier_id, warehouse_id, po_number, status, total_amount, expected_delivery_date, notes, created_by, created_at, updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+      (id, business_id, supplier_id, warehouse_id, po_number, status, total_amount, expected_delivery_date, notes, created_by, created_at, updated_at,
+       supplier_reference, subtotal, discount_total, tax_total, supplier_snapshot, warehouse_snapshot, status_history, submitted_at, approved_at, cancelled_at, cancellation_reason)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const upsertPOItem = db.prepare(`INSERT OR REPLACE INTO purchase_order_items
-      (id, po_id, item_id, variant_id, quantity_ordered, quantity_received, unit_price, total_price, uom)
-      VALUES (?,?,?,?,?,?,?,?,?)`);
+      (id, po_id, item_id, variant_id, quantity_ordered, quantity_received, unit_price, total_price, uom,
+       item_name, variant_name, sku, discount_percent, discount_amount, tax_percent, tax_amount, quantity_damaged, quantity_rejected)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const upsertGRN = db.prepare(`INSERT OR REPLACE INTO goods_receipts
-      (id, business_id, po_id, warehouse_id, grn_number, challan_number, received_by, notes, created_at)
-      VALUES (?,?,?,?,?,?,?,?,?)`);
+      (id, business_id, po_id, warehouse_id, grn_number, challan_number, received_by, notes, created_at, supplier_id, status, idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     const upsertGRNItem = db.prepare(`INSERT OR REPLACE INTO goods_receipt_items
-      (id, grn_id, item_id, variant_id, quantity_accepted, quantity_rejected, unit_cost, batch_number, expiry_date, uom)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`);
+      (id, grn_id, item_id, variant_id, quantity_accepted, quantity_rejected, unit_cost, batch_number, expiry_date, uom,
+       po_item_id, item_name, variant_name, quantity_damaged, rejection_reason, movement_id)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
 
     for (const sup of (data.suppliers || [])) {
-      upsertSupplier.run(sup.id, sup.businessId, sup.name, sup.contactPerson || '', sup.phone || '', sup.email || '', sup.address || '', sup.gstin || '', sup.createdAt);
+      upsertSupplier.run(
+        sup.id, sup.businessId, sup.name, sup.contactPerson || '', sup.phone || '', sup.email || '',
+        sup.address || '', sup.gstin || '', sup.supplierCode || '', sup.notes || '',
+        sup.isActive === false ? 0 : 1, sup.createdAt, sup.updatedAt || null, sup.deactivatedAt || null
+      );
     }
     for (const po of (data.purchaseOrders || [])) {
-      upsertPO.run(po.id, po.businessId, po.supplierId, po.warehouseId, po.poNumber, po.status || 'draft', po.totalAmount || 0, po.expectedDeliveryDate || '', po.notes || '', po.createdBy || '', po.createdAt, po.updatedAt || null);
+      upsertPO.run(
+        po.id, po.businessId, po.supplierId, po.warehouseId, po.poNumber, po.status || 'draft',
+        po.totalAmount || 0, po.expectedDeliveryDate || '', po.notes || '', po.createdBy || '',
+        po.createdAt, po.updatedAt || null, po.supplierReference || '', po.subtotal || 0,
+        po.discountTotal || 0, po.taxTotal || 0, j(po.supplierSnapshot || {}), j(po.warehouseSnapshot || {}),
+        j(po.statusHistory || []), po.submittedAt || null, po.approvedAt || null, po.cancelledAt || null,
+        po.cancellationReason || ''
+      );
     }
     for (const poi of (data.purchaseOrderItems || [])) {
-      upsertPOItem.run(poi.id, poi.poId, poi.itemId, poi.variantId || '', poi.quantityOrdered || 0, poi.quantityReceived || 0, poi.unitPrice || 0, poi.totalPrice || 0, poi.uom || 'piece');
+      upsertPOItem.run(
+        poi.id, poi.poId, poi.itemId, poi.variantId || '', poi.quantityOrdered || 0, poi.quantityReceived || 0,
+        poi.unitPrice || 0, poi.totalPrice || 0, poi.uom || 'piece', poi.itemName || '', poi.variantName || '',
+        poi.sku || '', poi.discountPercent || 0, poi.discountAmount || 0, poi.taxPercent || 0, poi.taxAmount || 0,
+        poi.quantityDamaged || 0, poi.quantityRejected || 0
+      );
     }
     for (const grn of (data.goodsReceipts || [])) {
-      upsertGRN.run(grn.id, grn.businessId, grn.poId || '', grn.warehouseId, grn.grnNumber, grn.challanNumber || '', grn.receivedBy || '', grn.notes || '', grn.createdAt);
+      upsertGRN.run(
+        grn.id, grn.businessId, grn.poId || '', grn.warehouseId, grn.grnNumber, grn.challanNumber || '',
+        grn.receivedBy || '', grn.notes || '', grn.createdAt, grn.supplierId || '', grn.status || 'posted',
+        grn.idempotencyKey || ''
+      );
     }
     for (const gi of (data.goodsReceiptItems || [])) {
-      upsertGRNItem.run(gi.id, gi.grnId, gi.itemId, gi.variantId || '', gi.quantityAccepted || 0, gi.quantityRejected || 0, gi.unitCost || 0, gi.batchNumber || '', gi.expiryDate || '', gi.uom || 'piece');
+      upsertGRNItem.run(
+        gi.id, gi.grnId, gi.itemId, gi.variantId || '', gi.quantityAccepted || 0, gi.quantityRejected || 0,
+        gi.unitCost || 0, gi.batchNumber || '', gi.expiryDate || '', gi.uom || 'piece', gi.poItemId || '',
+        gi.itemName || '', gi.variantName || '', gi.quantityDamaged || 0, gi.rejectionReason || '', gi.movementId || ''
+      );
     }
 
     const upsertBatch = db.prepare(`INSERT OR REPLACE INTO inventory_batches
@@ -1068,6 +1129,86 @@ function recordInventoryMovementAtomic(db, input) {
   }
 }
 
+function receivePurchaseOrderAtomic(db, input) {
+  const { businessId, order, receipt, receiptItems, movements, idempotencyKey } = input;
+  const now = new Date().toISOString();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (idempotencyKey) {
+      const existing = db.prepare('SELECT status_code, response_body FROM idempotency_records WHERE business_id = ? AND key = ?')
+        .get(businessId, `grn:${idempotencyKey}`);
+      if (existing) {
+        db.exec('COMMIT');
+        return { cached: true, statusCode: existing.status_code, body: JSON.parse(existing.response_body) };
+      }
+    }
+
+    db.prepare(`INSERT INTO goods_receipts
+      (id, business_id, po_id, supplier_id, warehouse_id, grn_number, challan_number, status, idempotency_key, received_by, notes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(receipt.id, receipt.businessId, receipt.poId, receipt.supplierId, receipt.warehouseId, receipt.grnNumber,
+           receipt.challanNumber, receipt.status, idempotencyKey, receipt.receivedBy, receipt.notes, receipt.createdAt);
+
+    const insertGrnItem = db.prepare(`INSERT INTO goods_receipt_items
+        (id, grn_id, po_item_id, item_id, variant_id, item_name, variant_name, quantity_accepted, quantity_damaged, quantity_rejected, rejection_reason, unit_cost, batch_number, expiry_date, movement_id, uom)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (const item of receiptItems) {
+        insertGrnItem.run(item.id, item.grnId, item.poItemId, item.itemId, item.variantId, item.itemName, item.variantName,
+            item.quantityAccepted, item.quantityDamaged, item.quantityRejected, item.rejectionReason, item.unitCost, item.batchNumber, item.expiryDate, item.movementId, item.uom);
+    }
+
+    const updatePoItem = db.prepare(`UPDATE purchase_order_items
+        SET quantity_received = quantity_received + ?,
+            quantity_damaged = quantity_damaged + ?,
+            quantity_rejected = quantity_rejected + ?
+        WHERE id = ?`);
+    for (const item of receiptItems) {
+        updatePoItem.run(item.quantityAccepted, item.quantityDamaged, item.quantityRejected, item.poItemId);
+    }
+
+    const allItems = db.prepare('SELECT quantity_ordered, quantity_received, quantity_damaged, quantity_rejected FROM purchase_order_items WHERE po_id = ?').all(order.id);
+    const fullyReceived = allItems.every(item => item.quantity_ordered <= item.quantity_received + item.quantity_damaged + item.quantity_rejected);
+    db.prepare('UPDATE purchase_orders SET status = ? WHERE id = ?').run(fullyReceived ? 'received' : 'partially_received', order.id);
+
+    // Apply movements
+    for (const m of movements) {
+        db.prepare(`INSERT INTO inventory_movements
+          (id, business_id, warehouse_id, item_id, variant_id, location_id, movement_type, quantity, uom,
+           unit_cost, total_cost, reference_type, reference_id, notes, created_by, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(m.movementId, m.businessId, m.warehouseId, m.itemId, m.variantId || '', m.locationId || '',
+            m.movementType, m.quantity, m.uom || 'piece', m.unitCost || 0,
+            (m.quantity || 0) * (m.unitCost || 0), 'GOODS_RECEIPT', receipt.id, m.notes || '', m.createdBy || '', now);
+
+        db.prepare(`INSERT OR IGNORE INTO inventory_balances
+          (id, business_id, warehouse_id, item_id, variant_id, location_id, on_hand, reserved, available,
+           incoming, in_transit, damaged, quarantined, min_stock, max_stock, reorder_point, safety_stock, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?)`)
+          .run(require('node:crypto').randomUUID(), m.businessId, m.warehouseId, m.itemId, m.variantId || '', m.locationId || '', now);
+        db.prepare(`UPDATE inventory_balances
+          SET on_hand = on_hand + ?,
+              available = available + ?,
+              updated_at = ?
+          WHERE business_id = ? AND warehouse_id = ? AND item_id = ? AND variant_id = ? AND location_id = ?`)
+          .run(m.quantity, m.quantity, now, m.businessId, m.warehouseId, m.itemId, m.variantId || '', m.locationId || '');
+    }
+
+    const res = { statusCode: 201, body: { receipt, items: receiptItems } };
+    if (idempotencyKey) {
+      db.prepare(`INSERT INTO idempotency_records
+        (key, business_id, status_code, response_body, created_at)
+        VALUES (?, ?, ?, ?, ?)`)
+        .run(`grn:${idempotencyKey}`, businessId, res.statusCode, JSON.stringify(res.body), now);
+    }
+
+    db.exec('COMMIT');
+    return res;
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw err;
+  }
+}
+
 function recordAppointmentAtomic(db, input) {
   const now = new Date().toISOString();
   const appointmentId = input.appointmentId || require('node:crypto').randomUUID();
@@ -1139,4 +1280,4 @@ function recordAppointmentAtomic(db, input) {
   }
 }
 
-module.exports = { initDb, readData, writeData, readSessions, writeSessions, recordInventoryMovementAtomic, recordAppointmentAtomic, getIdempotencyRecord, saveIdempotencyRecord };
+module.exports = { initDb, readData, writeData, readSessions, writeSessions, recordInventoryMovementAtomic, receivePurchaseOrderAtomic, recordAppointmentAtomic, getIdempotencyRecord, saveIdempotencyRecord };

@@ -21,6 +21,9 @@ const navInventory = document.getElementById('navInventory');
 const navAppointments = document.getElementById('navAppointments');
 const navCrm = document.getElementById('navCrm');
 const navProfile = document.getElementById('navProfile');
+const navProcurement = document.getElementById('navProcurement');
+const procurementSection = document.getElementById('procurement-section');
+const procurementContent = document.getElementById('procurement-content');
 
 // Login Form Elements
 const loginForm = document.getElementById('loginForm');
@@ -514,6 +517,32 @@ document.addEventListener('DOMContentLoaded', () => {
     warehouseSection.hidden = true;
     crmSection.hidden = false;
     loadCrmSection();
+  });
+
+  navProcurement.addEventListener('click', () => {
+    navDashboard.classList.remove('active');
+    navRegister.classList.remove('active');
+    navCatalog.classList.remove('active');
+    navBilling.classList.remove('active');
+    navOrders.classList.remove('active');
+    navProfile.classList.remove('active');
+    navInventory.classList.remove('active');
+    navWarehouses.classList.remove('active');
+    navAppointments.classList.remove('active');
+    navCrm.classList.remove('active');
+    navProcurement.classList.add('active');
+    dashboardSection.hidden = true;
+    registerSection.hidden = true;
+    catalogSection.hidden = true;
+    billingSection.hidden = true;
+    ordersSection.hidden = true;
+    profileSection.hidden = true;
+    inventorySection.hidden = true;
+    warehouseSection.hidden = true;
+    appointmentsSection.hidden = true;
+    crmSection.hidden = true;
+    procurementSection.hidden = false;
+    loadProcurementSection();
   });
 
   async function loadBillingSection() {
